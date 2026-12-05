@@ -1,7 +1,7 @@
 import { avatarApiOrigin } from './api-config.js';
 import { inspectBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
-import { equippedCoverage, equippedPortrait } from './art-layout.js';
+import { equippedCoverage, equippedPortrait, thumbnailEdgeShear } from './art-layout.js';
 import { setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
@@ -161,6 +161,7 @@ async function fetchAvatar(name, includeOfficial, signal) {
       officialHeadshotNoFrame: officialHeadshotNoFrame?.image,
     },
     equippedBackground,
+    previewShear: equippedBackground && thumbnailEdgeShear(equippedBackground.image),
   };
 }
 
@@ -253,8 +254,14 @@ function renderBackdrop() {
 
   const preview = !original && avatar?.equippedBackground;
   workspace.toggleAttribute('data-preview-background', Boolean(preview));
-  if (preview) workspace.style.setProperty('--preview-image', `url(${JSON.stringify(preview.url)})`);
-  else workspace.style.removeProperty('--preview-image');
+  if (preview) {
+    const [left, right] = avatar.previewShear;
+    workspace.style.setProperty('--preview-image', `url(${JSON.stringify(preview.url)})`);
+    workspace.style.setProperty('--preview-shear-left', left);
+    workspace.style.setProperty('--preview-shear-right', -right);
+  } else {
+    workspace.style.removeProperty('--preview-image');
+  }
   workspace.style.setProperty('--preview-offset', previewY.valueAsNumber / 100);
   workspace.dataset.background = backgroundMode;
   actualMode.disabled = !hasEquipped;
@@ -383,6 +390,7 @@ const studio = setupStudio(() => {
     equippedSource: (original || avatar?.equippedBackground)?.image,
     equippedIsPreview: !original,
     desktopPreviewOffset: previewY.valueAsNumber / 100,
+    previewShear: avatar?.previewShear,
     equippedAvatarId: avatar?.id,
     profileReference: activeProfileReference()?.image,
     showAvatar: showAvatar.checked,

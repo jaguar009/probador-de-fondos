@@ -113,12 +113,55 @@ function avatarRect(view, width, height) {
   return { x: (width - size) / 2, y: height - offset - availableHeight + (availableHeight - size) / 2, size };
 }
 
-function drawPreviewMargins(ctx, source, width, height) {
-  // Reflect the pixels next to the edges where Roblox's thumbnail has no image.
+export function thumbnailEdgeShear(image) {
+  const { naturalWidth: width, naturalHeight: height } = image;
+  const step = Math.max(1, Math.round(height / 48));
+  if (width < 2 * (step + 1)) return [0, 0];
+
+  const strip = step + 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = 2 * strip;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [0, 0];
+  ctx.drawImage(image, 0, 0, strip, height, 0, 0, strip, height);
+  ctx.drawImage(image, width - strip, 0, strip, height, strip, 0, strip, height);
+  const { data } = ctx.getImageData(0, 0, canvas.width, height);
+
+  // Match nearby columns around the top of the banner, where the missing edges join.
+  const start = Math.round(.34 * height);
+  const end = Math.round(.56 * height);
+  const maxShift = Math.round(1.25 * step);
+  return [0, canvas.width - 1].map((edge, index) => {
+    const inner = edge + (index === 0 ? step : -step);
+    let bestError = Infinity;
+    let bestShift = 0;
+    for (let shift = -maxShift; shift <= maxShift; shift++) {
+      let error = Math.abs(shift) * 2;
+      for (let y = start; y < end; y++) {
+        const a = 4 * (y * canvas.width + edge);
+        const b = 4 * ((y + shift) * canvas.width + inner);
+        error += Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1])
+          + Math.abs(data[a + 2] - data[b + 2]);
+      }
+      if (error < bestError) {
+        bestError = error;
+        bestShift = shift;
+      }
+    }
+    return Math.max(0, -2 * bestShift / step);
+  });
+}
+
+function drawPreviewMargins(ctx, source, width, height, [left, right]) {
+  // Match the direction of the image as the side strips join the original pixels.
   ctx.save();
-  ctx.scale(-1, 1);
+  ctx.transform(-1, left, 0, 1, 0, 0);
   ctx.drawImage(source, 0, 0, width, height);
-  ctx.drawImage(source, -2 * width, 0, width, height);
+  ctx.restore();
+  ctx.save();
+  ctx.transform(-1, -right, 0, 1, width, 0);
+  ctx.drawImage(source, -width, 0, width, height);
   ctx.restore();
 }
 
@@ -152,7 +195,7 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
     const artHeight = height / crop.h;
     ctx.save();
     ctx.translate(-crop.x * artWidth, -crop.y * artHeight);
-    if (artWidth < width) drawPreviewMargins(ctx, source, artWidth, artHeight);
+    if (artWidth < width) drawPreviewMargins(ctx, source, artWidth, artHeight, opts.previewShear ?? [0, 0]);
     ctx.drawImage(source, 0, 0, artWidth, artHeight);
     drawLettering(ctx, artWidth, artHeight, text);
     ctx.restore();

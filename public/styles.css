@@ -80,10 +80,16 @@ a { color: var(--accent); text-underline-offset: 3px; }
   inset-block: 0;
   width: 100%;
   background: var(--preview-image) center / 100% 100% no-repeat;
-  transform: scaleX(-1);
+  inset-inline-start: 0;
 }
-.workspace[data-device="desktop"][data-background="equipped"][data-preview-background] .profile-scene .art-layer::before { right: 100%; }
-.workspace[data-device="desktop"][data-background="equipped"][data-preview-background] .profile-scene .art-layer::after { left: 100%; }
+.workspace[data-device="desktop"][data-background="equipped"][data-preview-background] .profile-scene .art-layer::before {
+  transform-origin: left top;
+  transform: matrix(-1, var(--preview-shear-left), 0, 1, 0, 0);
+}
+.workspace[data-device="desktop"][data-background="equipped"][data-preview-background] .profile-scene .art-layer::after {
+  transform-origin: right top;
+  transform: matrix(-1, var(--preview-shear-right), 0, 1, 0, 0);
+}
 .equipped-actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; font-size: .83rem; }
 .equipped-actions > a { margin-top: 10px; padding-block: 2px; }
 
