@@ -23,17 +23,28 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
-      - name: Configurar la API de avatares
+      - name: Preparar archivos para Pages
         env:
           AVATAR_API_ORIGIN: ${{ vars.AVATAR_API_ORIGIN }}
         run: |
           node --input-type=module <<'NODE'
-          import { writeFileSync } from 'node:fs';
+          import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
           const origin = process.env.AVATAR_API_ORIGIN;
           if (!origin || new URL(origin).origin !== origin || !origin.startsWith('https://')) {
             throw new Error('Configura AVATAR_API_ORIGIN con el origen HTTPS de la API.');
           }
           writeFileSync('public/api-config.js', 'export const avatarApiOrigin = ' + JSON.stringify(origin) + ';\n');
+          // Keep cached HTML, styles, and JavaScript from different releases from mixing.
+          const version = process.env.GITHUB_SHA;
+          for (const name of readdirSync('public')) {
+            if (!/\.(html|js)$/.test(name)) continue;
+            const path = 'public/' + name;
+            const content = readFileSync(path, 'utf8');
+            const versioned = content.replace(/(['"])(\.\/[\w-]+\.(?:js|css))\1/g, (_, quote, url) => {
+              return quote + url + '?v=' + version + quote;
+            });
+            writeFileSync(path, versioned);
+          }
           NODE
       - uses: actions/upload-pages-artifact@v4
         with:
