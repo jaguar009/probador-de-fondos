@@ -66,6 +66,12 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .background-modes input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .background-modes input:not(:disabled) + span:hover { color: var(--accent); }
 .background-modes input:disabled + span { opacity: .52; cursor: default; }
+.preview-position { display: grid; gap: 4px; margin-top: 8px; font-size: .8rem; }
+.preview-position[hidden] { display: none; }
+.preview-position input { width: 100%; margin: 0; accent-color: var(--accent); }
+.workspace[data-device="desktop"][data-background="equipped"][data-preview-background] .profile-scene .art-layer {
+  inset-block-start: calc((100cqh - var(--art-height)) * var(--preview-y));
+}
 .equipped-actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; font-size: .83rem; }
 .equipped-actions > a { margin-top: 10px; padding-block: 2px; }
 

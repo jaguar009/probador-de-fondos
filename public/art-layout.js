@@ -34,7 +34,7 @@ export function viewHeight(view, device, width) {
 }
 
 // Match the image placement in styles.css, including the compact card's upper offset.
-export function cropWindow(view, device, width, height, imageRatio, coverage = 1) {
+export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewY) {
   let zoom = 1.506;
   let bias = .5;
   if (view === 'profile') {
@@ -52,7 +52,9 @@ export function cropWindow(view, device, width, height, imageRatio, coverage = 1
   const artHeight = Math.max(height, width / imageRatio, fullHeight * coverage);
   const artWidth = artHeight * imageRatio;
   const left = (width - artWidth) / 2;
-  const top = Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2));
+  const top = view === 'profile' && device === 'desktop' && desktopPreviewY != null
+    ? (height - artHeight) * desktopPreviewY
+    : Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2));
   return {
     x: -left / artWidth,
     y: -top / artHeight,
@@ -133,7 +135,8 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   ctx.fillRect(0, 0, width, height);
   if (source) {
     const coverage = useEquipped && opts.equippedIsPreview ? equippedCoverage : 1;
-    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage);
+    const desktopPreviewY = useEquipped && opts.equippedIsPreview ? opts.desktopPreviewY : undefined;
+    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewY);
     const artWidth = width / crop.w;
     const artHeight = height / crop.h;
     ctx.save();

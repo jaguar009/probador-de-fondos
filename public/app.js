@@ -11,6 +11,8 @@ const avatarForm = document.querySelector('#avatar-form');
 const username = document.querySelector('#username');
 const avatarStatus = document.querySelector('#avatar-status');
 const equippedStatus = document.querySelector('#equipped-status');
+const previewPosition = document.querySelector('#preview-position');
+const previewY = document.querySelector('#preview-y');
 const equippedActions = document.querySelector('#equipped-actions');
 const officialProfile = document.querySelector('#official-profile');
 const importEquipped = document.querySelector('#import-equipped');
@@ -111,6 +113,8 @@ function renderProfileReference() {
   if (reference && referenceImage.getAttribute('src') !== reference.url) referenceImage.src = reference.url;
   if (!reference) referenceImage.removeAttribute('src');
   referenceImage.hidden = !reference;
+  previewPosition.hidden = backgroundMode !== 'equipped' || workspace.dataset.device !== 'desktop'
+    || !workspace.hasAttribute('data-preview-background') || Boolean(reference);
   reportEquippedBackground();
 }
 
@@ -247,6 +251,8 @@ function renderBackdrop() {
     workspace.style.removeProperty('--equipped-coverage');
   }
 
+  workspace.toggleAttribute('data-preview-background', Boolean(!original && avatar?.equippedBackground));
+  workspace.style.setProperty('--preview-y', previewY.valueAsNumber / 100);
   workspace.dataset.background = backgroundMode;
   actualMode.disabled = !hasEquipped;
   fileModeLabel.textContent = currentBackground ? 'Mi archivo' : 'Ejemplo';
@@ -373,6 +379,7 @@ const studio = setupStudio(() => {
     mode: backgroundMode,
     equippedSource: (original || avatar?.equippedBackground)?.image,
     equippedIsPreview: !original,
+    desktopPreviewY: previewY.valueAsNumber / 100,
     equippedAvatarId: avatar?.id,
     profileReference: activeProfileReference()?.image,
     showAvatar: showAvatar.checked,
@@ -409,6 +416,10 @@ showFrame.addEventListener('change', renderAvatar);
 showGuides.addEventListener('change', () => {
   workspace.dataset.guides = String(showGuides.checked);
   guideDescription.hidden = !showGuides.checked;
+});
+previewY.addEventListener('input', () => {
+  workspace.style.setProperty('--preview-y', previewY.valueAsNumber / 100);
+  studio.update();
 });
 desktop.addEventListener('click', () => setDevice('desktop'));
 mobile.addEventListener('click', () => setDevice('mobile'));
