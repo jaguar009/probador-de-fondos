@@ -61,6 +61,22 @@ async function getThumbnail(id, kind, { background = false, frame = false, circl
   return readThumbnail(url, id);
 }
 
+// Catalog backgrounds and their underlying PNGs have distinct asset IDs.
+const fullBackgroundImageIds = new Map([
+  [128422266252520, 74614733814759],
+]);
+
+function getBackgroundThumbnail(assetId, format) {
+  const url = new URL('/v1/assets', 'https://thumbnails.roblox.com');
+  url.search = new URLSearchParams({
+    assetIds: String(assetId),
+    size: '930x480',
+    format,
+    isCircular: 'false',
+  });
+  return readThumbnail(url, assetId).catch(() => null);
+}
+
 async function getEquippedBackground(id) {
   const configUrl = new URL(`/v4/avatar/users/${id}`, 'https://avatar.roblox.com');
   // Selection type 5 requests the equipped background configuration.
@@ -73,16 +89,20 @@ async function getEquippedBackground(id) {
     return { status: 'unavailable' };
   }
 
-  const url = new URL('/v1/assets', 'https://thumbnails.roblox.com');
-  // The JPEG derivative is 16:9 without square padding, but omits the outer third of the source.
-  url.search = new URLSearchParams({
-    assetIds: String(asset.id),
-    size: '930x480',
-    format: 'Jpeg',
-    isCircular: 'false',
-  });
-  const image = await readThumbnail(url, asset.id).catch(() => null);
-  return { assetId: asset.id, status: image?.url ? 'available' : 'unavailable', url: image?.url };
+  const fullImageId = fullBackgroundImageIds.get(asset.id);
+  if (fullImageId) {
+    const fullImage = await getBackgroundThumbnail(fullImageId, 'Png');
+    if (fullImage?.url) {
+      return { assetId: asset.id, status: 'available', url: fullImage.url, variant: 'full' };
+    }
+  }
+
+  // The JPEG of the catalog item is a centered crop, unlike the PNG of the image asset.
+  const preview = await getBackgroundThumbnail(asset.id, 'Jpeg');
+  if (preview?.url) {
+    return { assetId: asset.id, status: 'available', url: preview.url, variant: 'preview' };
+  }
+  return { assetId: asset.id, status: 'unavailable' };
 }
 
 export async function getAvatar(username, includeOfficial) {
@@ -139,7 +159,7 @@ export async function getAvatar(username, includeOfficial) {
     equippedBackground: equippedBackground?.url ?? null,
     equippedBackgroundAssetId: equippedBackground?.assetId ?? null,
     equippedBackgroundStatus: equippedBackground?.status ?? null,
-    equippedBackgroundVariant: equippedBackground?.url ? 'preview' : null,
+    equippedBackgroundVariant: equippedBackground?.variant ?? null,
   };
   const cacheable = equippedBackground?.status !== 'unavailable'
     && results.every(result => result.status === 'fulfilled' && result.value.url);

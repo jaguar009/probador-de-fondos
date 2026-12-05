@@ -161,7 +161,8 @@ async function fetchAvatar(name, includeOfficial, signal) {
       officialHeadshotNoFrame: officialHeadshotNoFrame?.image,
     },
     equippedBackground,
-    previewShear: equippedBackground && thumbnailEdgeShear(equippedBackground.image),
+    previewShear: equippedBackground && result.equippedBackgroundVariant === 'preview'
+      ? thumbnailEdgeShear(equippedBackground.image) : null,
   };
 }
 
@@ -177,10 +178,12 @@ function reportEquippedBackground() {
   if (activeProfileReference()) {
     const message = original || !avatar.equippedBackground
       ? 'El perfil principal muestra la captura de Roblox.'
-      : 'El perfil principal muestra la captura de Roblox. La tarjeta usa la miniatura pública.';
+      : 'El perfil principal muestra la captura de Roblox. La tarjeta usa la imagen pública.';
     feedback(equippedStatus, message, 'success');
   } else if (original) {
     feedback(equippedStatus, `Archivo original cargado para @${avatar.username}.`, 'success');
+  } else if (avatar?.equippedBackgroundVariant === 'full' && avatar.equippedBackground) {
+    feedback(equippedStatus, 'Imagen completa de Roblox con el recorte del perfil.', 'success');
   } else if (avatar?.equippedBackground) {
     feedback(equippedStatus, 'Miniatura pública. Los extremos del banner son aproximados.', 'warning');
   } else if (avatar?.equippedBackgroundStatus === 'none') {
@@ -246,20 +249,17 @@ function renderBackdrop() {
   const url = backgroundMode === 'file' ? background?.url ?? exampleBackground : backgroundMode === 'equipped' ? background?.url : null;
   if (url && background) workspace.style.setProperty('--image-ratio', background.width / background.height);
   else workspace.style.removeProperty('--image-ratio');
-  if (backgroundMode === 'equipped' && !original) {
-    workspace.style.setProperty('--equipped-coverage', equippedCoverage);
-  } else {
-    workspace.style.removeProperty('--equipped-coverage');
-  }
-
-  const preview = !original && avatar?.equippedBackground;
+  const preview = backgroundMode === 'equipped' && !original
+    && avatar?.equippedBackgroundVariant === 'preview' && equipped;
   workspace.toggleAttribute('data-preview-background', Boolean(preview));
   if (preview) {
-    const [left, right] = avatar.previewShear;
+    const [left, right] = avatar.previewShear ?? [0, 0];
+    workspace.style.setProperty('--equipped-coverage', equippedCoverage);
     workspace.style.setProperty('--preview-image', `url(${JSON.stringify(preview.url)})`);
     workspace.style.setProperty('--preview-shear-left', left);
     workspace.style.setProperty('--preview-shear-right', -right);
   } else {
+    workspace.style.removeProperty('--equipped-coverage');
     workspace.style.removeProperty('--preview-image');
   }
   workspace.style.setProperty('--preview-offset', previewY.valueAsNumber / 100);
@@ -388,7 +388,7 @@ const studio = setupStudio(() => {
     device: workspace.dataset.device,
     mode: backgroundMode,
     equippedSource: (original || avatar?.equippedBackground)?.image,
-    equippedIsPreview: !original,
+    equippedIsPreview: !original && avatar?.equippedBackgroundVariant === 'preview',
     desktopPreviewOffset: previewY.valueAsNumber / 100,
     previewShear: avatar?.previewShear,
     equippedAvatarId: avatar?.id,
