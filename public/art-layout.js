@@ -34,7 +34,7 @@ export function viewHeight(view, device, width) {
 }
 
 // Match the image placement in styles.css, including the compact card's upper offset.
-export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewY) {
+export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewOffset) {
   let zoom = 1.506;
   let bias = .5;
   if (view === 'profile') {
@@ -48,13 +48,15 @@ export function cropWindow(view, device, width, height, imageRatio, coverage = 1
   const fullTop = view === 'card'
     ? Math.max(height - fullHeight, -fullHeight * .204)
     : (height - fullHeight) * bias;
-  // A central thumbnail can need extra zoom to cover the scene without filling missing pixels.
-  const artHeight = Math.max(height, width / imageRatio, fullHeight * coverage);
+  const desktopThumbnail = view === 'profile' && device === 'desktop' && desktopPreviewOffset != null;
+  // In the desktop banner, keep the central thumbnail at its scale in the original image.
+  const artHeight = desktopThumbnail
+    ? Math.max(height, fullHeight * coverage)
+    : Math.max(height, width / imageRatio, fullHeight * coverage);
   const artWidth = artHeight * imageRatio;
   const left = (width - artWidth) / 2;
-  const top = view === 'profile' && device === 'desktop' && desktopPreviewY != null
-    ? (height - artHeight) * desktopPreviewY
-    : Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2));
+  const topOffset = desktopThumbnail ? height * desktopPreviewOffset : 0;
+  const top = Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2 + topOffset));
   return {
     x: -left / artWidth,
     y: -top / artHeight,
@@ -111,6 +113,15 @@ function avatarRect(view, width, height) {
   return { x: (width - size) / 2, y: height - offset - availableHeight + (availableHeight - size) / 2, size };
 }
 
+function drawPreviewMargins(ctx, source, width, height) {
+  // Reflect the pixels next to the edges where Roblox's thumbnail has no image.
+  ctx.save();
+  ctx.scale(-1, 1);
+  ctx.drawImage(source, 0, 0, width, height);
+  ctx.drawImage(source, -2 * width, 0, width, height);
+  ctx.restore();
+}
+
 export function drawScene(ctx, view, device, x, y, width, height, source, avatar, opts, text) {
   ctx.save();
   ctx.translate(x, y);
@@ -135,12 +146,13 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   ctx.fillRect(0, 0, width, height);
   if (source) {
     const coverage = useEquipped && opts.equippedIsPreview ? equippedCoverage : 1;
-    const desktopPreviewY = useEquipped && opts.equippedIsPreview ? opts.desktopPreviewY : undefined;
-    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewY);
+    const desktopPreviewOffset = useEquipped && opts.equippedIsPreview ? opts.desktopPreviewOffset : undefined;
+    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewOffset);
     const artWidth = width / crop.w;
     const artHeight = height / crop.h;
     ctx.save();
     ctx.translate(-crop.x * artWidth, -crop.y * artHeight);
+    if (artWidth < width) drawPreviewMargins(ctx, source, artWidth, artHeight);
     ctx.drawImage(source, 0, 0, artWidth, artHeight);
     drawLettering(ctx, artWidth, artHeight, text);
     ctx.restore();

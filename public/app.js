@@ -181,7 +181,7 @@ function reportEquippedBackground() {
   } else if (original) {
     feedback(equippedStatus, `Archivo original cargado para @${avatar.username}.`, 'success');
   } else if (avatar?.equippedBackground) {
-    feedback(equippedStatus, 'Miniatura pública del fondo. El encuadre y la nitidez son aproximados.', 'warning');
+    feedback(equippedStatus, 'Miniatura pública. Los extremos del banner son aproximados.', 'warning');
   } else if (avatar?.equippedBackgroundStatus === 'none') {
     feedback(equippedStatus, 'Esta cuenta no tiene un fondo equipado.');
   } else if (avatar) {
@@ -251,8 +251,11 @@ function renderBackdrop() {
     workspace.style.removeProperty('--equipped-coverage');
   }
 
-  workspace.toggleAttribute('data-preview-background', Boolean(!original && avatar?.equippedBackground));
-  workspace.style.setProperty('--preview-y', previewY.valueAsNumber / 100);
+  const preview = !original && avatar?.equippedBackground;
+  workspace.toggleAttribute('data-preview-background', Boolean(preview));
+  if (preview) workspace.style.setProperty('--preview-image', `url(${JSON.stringify(preview.url)})`);
+  else workspace.style.removeProperty('--preview-image');
+  workspace.style.setProperty('--preview-offset', previewY.valueAsNumber / 100);
   workspace.dataset.background = backgroundMode;
   actualMode.disabled = !hasEquipped;
   fileModeLabel.textContent = currentBackground ? 'Mi archivo' : 'Ejemplo';
@@ -379,7 +382,7 @@ const studio = setupStudio(() => {
     mode: backgroundMode,
     equippedSource: (original || avatar?.equippedBackground)?.image,
     equippedIsPreview: !original,
-    desktopPreviewY: previewY.valueAsNumber / 100,
+    desktopPreviewOffset: previewY.valueAsNumber / 100,
     equippedAvatarId: avatar?.id,
     profileReference: activeProfileReference()?.image,
     showAvatar: showAvatar.checked,
@@ -418,7 +421,7 @@ showGuides.addEventListener('change', () => {
   guideDescription.hidden = !showGuides.checked;
 });
 previewY.addEventListener('input', () => {
-  workspace.style.setProperty('--preview-y', previewY.valueAsNumber / 100);
+  workspace.style.setProperty('--preview-offset', previewY.valueAsNumber / 100);
   studio.update();
 });
 desktop.addEventListener('click', () => setDevice('desktop'));
