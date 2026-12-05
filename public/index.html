@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111713">
+  <meta name="description" content="Prueba fondos UGC con un avatar real antes de subirlos a Roblox.">
+  <title>Probador de fondos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d6f48d'/%3E%3Cpath d='M5 25 13 14 18 20 23 12 28 25Z' fill='%23111713'/%3E%3Ccircle cx='11' cy='9' r='3' fill='%23111713'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Probador de fondos</span>
+      <a href="https://create.roblox.com/docs/es-es/avatar/backgrounds/specifications" target="_blank" rel="noopener noreferrer">Especificaciones de Roblox</a>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace" data-device="desktop" data-guides="false" data-avatar="true">
+    <div class="intro">
+      <div>
+        <h1>Vista previa de perfil</h1>
+        <p>Prueba tu fondo con un avatar real antes de subirlo a Roblox.</p>
+        <a class="tool-link" href="#herramientas">Herramientas de diseño</a>
+      </div>
+      <div class="segmented" role="group" aria-label="Tamaño de la vista previa">
+        <button type="button" id="desktop" aria-pressed="true">Escritorio</button>
+        <button type="button" id="mobile" aria-pressed="false">Móvil</button>
+      </div>
+    </div>
+
+    <div class="studio">
+      <aside class="inspector panel" aria-label="Controles del probador">
+        <section aria-labelledby="avatar-heading">
+          <h2 id="avatar-heading">Avatar de Roblox</h2>
+          <form id="avatar-form">
+            <label class="field-label" for="username">Nombre de usuario</label>
+            <div class="search-row">
+              <div class="search-field"><span aria-hidden="true">@</span><input id="username" name="username" placeholder="usuario" value="Roblox" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+              <button class="primary" id="search" type="submit">Buscar</button>
+            </div>
+            <p id="avatar-status" class="feedback" role="status" aria-live="polite">Cargando avatar de ejemplo…</p>
+          </form>
+          <fieldset class="background-picker" aria-describedby="equipped-status">
+            <legend>Fondo en la vista</legend>
+            <div class="segmented background-modes">
+              <label><input type="radio" id="background-actual" name="background-mode" value="equipped" disabled><span>Actual</span></label>
+              <label><input type="radio" name="background-mode" value="file" checked><span id="background-file-label">Ejemplo</span></label>
+              <label><input type="radio" name="background-mode" value="none"><span>Sin fondo</span></label>
+            </div>
+            <p id="equipped-status" class="feedback" role="status">Consultando el fondo equipado…</p>
+          </fieldset>
+          <div class="equipped-actions" id="equipped-actions" hidden>
+            <a id="official-profile" target="_blank" rel="noopener noreferrer">Ver perfil en Roblox</a>
+            <button class="text-button" id="import-equipped" type="button" hidden>Cargar fondo original</button>
+            <button class="text-button" id="reset-equipped" type="button" hidden>Quitar original</button>
+            <input id="equipped-file" type="file" accept=".jpg,.jpeg,.png,.tga,.bmp,.webp" hidden>
+            <button class="text-button" id="import-profile-reference" type="button" hidden>Cargar captura del banner</button>
+            <button class="text-button" id="profile-reference-remove" type="button" hidden>Quitar captura</button>
+            <input id="profile-reference-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <p id="profile-reference-status" class="feedback" role="status" hidden></p>
+        </section>
+
+        <section aria-labelledby="file-heading">
+          <h2 id="file-heading">Archivo del fondo</h2>
+          <input id="background-file" type="file" accept=".jpg,.jpeg,.png,.tga,.bmp,image/jpeg,image/png,image/bmp" hidden>
+          <button class="dropzone" id="dropzone" type="button" aria-describedby="file-specs">
+            <span class="upload-symbol" aria-hidden="true">↑</span>
+            <strong id="file-action">Seleccionar imagen</strong>
+            <span>También puedes arrastrarla aquí</span>
+          </button>
+          <p class="specs" id="file-specs">2560 × 1440 px · JPG, PNG, TGA, BMP · 20 MB máx.</p>
+          <div class="file-result" aria-live="polite" aria-atomic="true">
+            <span id="file-name">Fondo de ejemplo</span>
+            <p class="feedback" id="file-status">Tus archivos se procesan en este navegador.</p>
+            <ul id="file-details" hidden></ul>
+          </div>
+          <button class="text-button" id="reset-file" type="button" hidden>Volver al fondo de ejemplo</button>
+        </section>
+
+        <section class="switches" aria-label="Ajustes de vista">
+          <label class="switch-row">Mostrar avatar<input id="show-avatar" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label>
+          <label class="switch-row">Mostrar aro<input id="show-frame" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label>
+          <label class="switch-row">Guías de recorte<input id="show-guides" type="checkbox" role="switch" aria-describedby="guide-description"><span class="switch-track" aria-hidden="true"></span></label>
+          <p id="guide-description" class="feedback" hidden>Las líneas marcan una zona central y un horizonte orientativos.</p>
+        </section>
+      </aside>
+
+      <div class="gallery" aria-label="Vistas de perfil">
+        <section class="panel preview-panel profile" aria-labelledby="profile-heading">
+          <h2 id="profile-heading">Perfil principal</h2>
+          <section class="reference-editor" id="profile-reference-editor" aria-labelledby="reference-editor-heading" hidden>
+            <h3 id="reference-editor-heading">Recortar captura al banner</h3>
+            <p>Arrastra el recuadro hasta el banner o introduce sus coordenadas en píxeles.</p>
+            <canvas id="profile-reference-preview" aria-label="Selección del banner en la captura"></canvas>
+            <div class="reference-fields">
+              <label>Izquierda <input id="profile-reference-x" type="number" min="0" step="1"></label>
+              <label>Arriba <input id="profile-reference-y" type="number" min="0" step="1"></label>
+              <label>Ancho <input id="profile-reference-width" type="number" min="1" step="1"></label>
+              <label>Alto <output id="profile-reference-height"></output></label>
+            </div>
+            <div class="reference-editor-actions">
+              <button class="primary" id="profile-reference-save" type="button">Usar captura</button>
+              <button class="text-button" id="profile-reference-cancel" type="button">Cancelar</button>
+            </div>
+          </section>
+          <label class="reference-toggle" id="profile-reference-toggle" hidden><input id="show-profile-reference" type="checkbox" checked> Mostrar captura de Roblox</label>
+          <div class="profile-mock">
+            <div class="scene profile-scene">
+              <div class="art-layer"><img class="art" src="./demo-background.jpg" alt=""><span class="crop-guides" aria-hidden="true"></span></div>
+              <span class="scene-fade" aria-hidden="true"></span>
+              <img class="avatar-body" alt="" hidden>
+              <img class="profile-reference" id="profile-reference-image" alt="Captura del banner de Roblox" hidden>
+            </div>
+            <div class="identity profile-identity">
+              <div class="scene portrait identity-portrait" aria-hidden="true">
+                <div class="art-layer"><img class="art" src="./demo-background.jpg" alt=""><span class="crop-guides"></span></div>
+                <img class="avatar-portrait" alt="" hidden>
+              </div>
+              <div class="identity-text"><strong class="display-name">Avatar de ejemplo</strong><span class="handle">@Roblox</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel preview-panel quick-card" aria-labelledby="card-heading">
+          <h2 id="card-heading">Tarjeta de perfil</h2>
+          <div class="card-mock">
+            <div class="scene card-scene">
+              <div class="art-layer"><img class="art" src="./demo-background.jpg" alt=""><span class="crop-guides" aria-hidden="true"></span></div>
+              <img class="avatar-body" alt="" hidden>
+              <span class="scene-fade" aria-hidden="true"></span>
+            </div>
+            <div class="identity card-identity">
+              <div class="scene portrait identity-portrait" aria-hidden="true">
+                <div class="art-layer"><img class="art" src="./demo-background.jpg" alt=""><span class="crop-guides"></span></div>
+                <img class="avatar-portrait" alt="" hidden>
+              </div>
+              <div class="identity-text"><strong class="display-name">Avatar de ejemplo</strong><span class="handle">@Roblox</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel preview-panel circular" aria-labelledby="circular-heading">
+          <h2 id="circular-heading">Miniatura circular</h2>
+          <div class="circle-comparison">
+            <div class="scene portrait large-portrait" aria-label="Miniatura ampliada">
+              <div class="art-layer"><img class="art" src="./demo-background.jpg" alt=""><span class="crop-guides" aria-hidden="true"></span></div>
+              <img class="avatar-portrait" alt="" hidden>
+            </div>
+            <div class="actual-size">
+              <div class="scene portrait small-portrait" aria-label="Miniatura a tamaño de referencia">
+                <div class="art-layer"><img class="art" src="./demo-background.jpg" alt=""><span class="crop-guides" aria-hidden="true"></span></div>
+                <img class="avatar-portrait" alt="" hidden>
+              </div>
+              <span>105 px</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <section id="herramientas" class="tools-workspace" aria-labelledby="tools-title">
+      <h2 id="tools-title">Herramientas de diseño</h2>
+      <details class="panel tool-panel" id="text-tools">
+        <summary>Editor de texto y mapa de recortes</summary>
+        <div class="editor-layout">
+          <div class="editor-controls">
+            <label>Texto del fondo <input id="design-text" maxlength="90" placeholder="Escribe una frase"></label>
+            <div class="editor-pair">
+              <label>Fuente <select id="design-font"><option value="serif">Serif clásica</option><option value="sans">Redondeada</option><option value="script">Manuscrita</option><option value="mono">Monoespaciada</option></select></label>
+              <label>Color <input id="design-color" type="color" value="#fff2df"></label>
+            </div>
+            <label>Tamaño <output id="size-value">86 px</output><input id="design-size" type="range" min="20" max="220" value="86"></label>
+            <label>Curvatura <output id="curve-value">0°</output><input id="design-curve" type="range" min="-160" max="160" value="0"></label>
+            <label>Posición horizontal <output id="x-value">50%</output><input id="design-x" type="range" min="0" max="100" value="50"></label>
+            <label>Posición vertical <output id="y-value">35%</output><input id="design-y" type="range" min="0" max="100" value="35"></label>
+            <button class="secondary" type="button" id="center-arc">Arco centrado para la miniatura</button>
+            <button class="primary tool-action" type="button" id="export-background">Exportar fondo JPG</button>
+            <p class="feedback" id="editor-status" role="status">El editor usa Mi archivo o el fondo de ejemplo.</p>
+          </div>
+          <div class="source-editor">
+            <label class="mask-control">Silueta sobre el original <select id="guide-avatar"><option value="profile">Perfil principal</option><option value="card">Tarjeta</option><option value="circle">Miniatura</option><option value="off">Ocultar silueta</option></select></label>
+            <canvas id="source-map" aria-label="Imagen original con recortes y silueta"></canvas>
+            <div class="guide-key"><span>Perfil principal</span><span>Tarjeta</span><span>Miniatura</span></div>
+            <p class="feedback">Toca o arrastra sobre la imagen para mover el texto. Las líneas muestran los recortes de la simulación.</p>
+            <div class="editor-views" id="editor-views"></div>
+          </div>
+        </div>
+      </details>
+      <details class="panel tool-panel" id="compare-tools">
+        <summary>Comparar fondos A/B</summary>
+        <div class="tool-content">
+          <p>A usa Mi archivo o el ejemplo, con el texto del editor. Carga otra versión como fondo B.</p>
+          <label class="file-control">Archivo B <input id="compare-file" type="file" accept=".jpg,.jpeg,.png,.tga,.bmp"></label>
+          <p id="compare-status" class="feedback" role="status"></p>
+          <div class="comparison-grid" id="comparison"></div>
+        </div>
+      </details>
+      <details class="panel tool-panel" id="avatar-tools">
+        <summary>Probar con varios avatares</summary>
+        <div class="tool-content">
+          <form id="compare-avatar-form" class="avatar-compare-form">
+            <label>Otro nombre de usuario <input id="compare-username" maxlength="21" placeholder="@usuario" required></label>
+            <button type="submit" class="secondary">Añadir avatar</button>
+          </form>
+          <p id="avatar-compare-status" class="feedback" role="status">Puedes añadir hasta dos avatares al que ya estás viendo.</p>
+          <div class="avatar-grid" id="avatar-comparison"></div>
+        </div>
+      </details>
+      <div class="export-actions">
+        <button id="export-sheet" type="button" class="primary tool-action">Exportar hoja de muestra PNG</button>
+        <p class="feedback" id="sheet-status" role="status">Incluye el banner, la tarjeta y la miniatura de la vista principal.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

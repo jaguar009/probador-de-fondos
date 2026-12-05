@@ -1,0 +1,198 @@
+export const views = [
+  { id: 'profile', name: 'Perfil principal', color: '#92defa' },
+  { id: 'card', name: 'Tarjeta de perfil', color: '#ffd27d' },
+  { id: 'circle', name: 'Miniatura circular', color: '#efa8ff' },
+];
+
+const fonts = {
+  serif: 'Georgia, serif',
+  sans: '"Trebuchet MS", sans-serif',
+  script: '"Segoe Print", cursive',
+  mono: 'Consolas, monospace',
+};
+const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export const equippedCoverage = 2 / 3;
+
+export function equippedPortrait(avatar, showFrame) {
+  return showFrame && avatar?.framedHeadshot
+    ? avatar.renders.officialHeadshot
+    : avatar?.renders.officialHeadshotNoFrame;
+}
+
+export function fittedCanvas(source, edge = 960) {
+  const scale = edge / Math.max(source.naturalWidth, source.naturalHeight);
+  return {
+    width: Math.max(1, Math.round(source.naturalWidth * scale)),
+    height: Math.max(1, Math.round(source.naturalHeight * scale)),
+  };
+}
+
+export function viewHeight(view, device, width) {
+  if (view === 'circle') return width;
+  if (view === 'card') return width / (device === 'mobile' ? 1.25 : 1.5);
+  return width / (device === 'mobile' ? 4 / 3 : 970 / 300);
+}
+
+// Match the image placement in styles.css, including the compact card's upper offset.
+export function cropWindow(view, device, width, height, imageRatio, coverage = 1) {
+  let zoom = 1.506;
+  let bias = .5;
+  if (view === 'profile') {
+    zoom = device === 'mobile' ? 1.353 : 2.5;
+    bias = device === 'mobile' ? .78 : .64;
+  }
+
+  const fullHeight = view === 'card'
+    ? Math.max(height, width * 1.704 / imageRatio)
+    : Math.max(height * zoom, width / imageRatio);
+  const fullTop = view === 'card'
+    ? Math.max(height - fullHeight, -fullHeight * .204)
+    : (height - fullHeight) * bias;
+  // A central thumbnail can need extra zoom to cover the scene without filling missing pixels.
+  const artHeight = Math.max(height, width / imageRatio, fullHeight * coverage);
+  const artWidth = artHeight * imageRatio;
+  const left = (width - artWidth) / 2;
+  const top = Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2));
+  return {
+    x: -left / artWidth,
+    y: -top / artHeight,
+    w: width / artWidth,
+    h: height / artHeight,
+  };
+}
+
+export function drawLettering(ctx, width, height, text) {
+  if (!text?.value) return;
+  ctx.save();
+  const size = text.size * width / 2560;
+  ctx.font = `600 ${size}px ${fonts[text.font]}`;
+  ctx.fillStyle = text.color;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  const x = width * text.x / 100;
+  const y = height * text.y / 100;
+
+  if (text.curve === 0) {
+    ctx.fillText(text.value, x, y);
+  } else {
+    const glyphs = Array.from(letters.segment(text.value), ({ segment }) => ({
+      segment,
+      width: ctx.measureText(segment).width,
+    }));
+    const length = glyphs.reduce((sum, glyph) => sum + glyph.width, 0);
+    const angle = text.curve * Math.PI / 180;
+    const radius = length / angle;
+    let offset = -length / 2;
+    for (const glyph of glyphs) {
+      const rotation = (offset + glyph.width / 2) / radius;
+      ctx.save();
+      ctx.translate(x + Math.sin(rotation) * radius, y + (1 - Math.cos(rotation)) * radius);
+      ctx.rotate(rotation);
+      ctx.fillText(glyph.segment, 0, 0);
+      ctx.restore();
+      offset += glyph.width;
+    }
+  }
+  ctx.restore();
+}
+
+function avatarImage(view, avatar, opts) {
+  if (!opts.showAvatar || !avatar) return null;
+  if (view !== 'circle') return avatar.renders.fullBody;
+  return (opts.showFrame && avatar.renders.framedHeadshot) || avatar.renders.headshot;
+}
+
+function avatarRect(view, width, height) {
+  const availableHeight = view === 'card' ? height * .86 : height;
+  const size = Math.min(width, availableHeight);
+  const offset = view === 'card' ? height * .08 : 0;
+  return { x: (width - size) / 2, y: height - offset - availableHeight + (availableHeight - size) / 2, size };
+}
+
+export function drawScene(ctx, view, device, x, y, width, height, source, avatar, opts, text) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  if (view === 'circle') ctx.arc(width / 2, height / 2, width / 2, 0, Math.PI * 2);
+  else ctx.rect(0, 0, width, height);
+  ctx.clip();
+  if (view === 'profile' && opts.profileReference && source === opts.equippedSource && avatar?.id === opts.equippedAvatarId) {
+    ctx.drawImage(opts.profileReference, 0, 0, width, height);
+    ctx.restore();
+    return;
+  }
+  const useEquipped = Boolean(source && source === opts.equippedSource);
+  const nativeCircle = useEquipped && view === 'circle' && opts.showAvatar
+    && avatar?.id === opts.equippedAvatarId && equippedPortrait(avatar, opts.showFrame);
+  if (nativeCircle) {
+    ctx.drawImage(nativeCircle, 0, 0, width, height);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = '#25272b';
+  ctx.fillRect(0, 0, width, height);
+  if (source) {
+    const coverage = useEquipped && opts.equippedIsPreview ? equippedCoverage : 1;
+    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage);
+    const artWidth = width / crop.w;
+    const artHeight = height / crop.h;
+    ctx.save();
+    ctx.translate(-crop.x * artWidth, -crop.y * artHeight);
+    ctx.drawImage(source, 0, 0, artWidth, artHeight);
+    drawLettering(ctx, artWidth, artHeight, text);
+    ctx.restore();
+  }
+  const avatarLayer = avatarImage(view, avatar, opts);
+  if (avatarLayer) {
+    const box = avatarRect(view, width, height);
+    ctx.drawImage(avatarLayer, box.x, box.y, box.size, box.size);
+  }
+  if (view === 'card') {
+    const fade = ctx.createLinearGradient(0, height * .69, 0, height);
+    fade.addColorStop(0, '#14161900');
+    fade.addColorStop(.42, '#1416193d');
+    fade.addColorStop(1, '#141619');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, height * .69, width, height * .31);
+  }
+  ctx.restore();
+}
+
+export function drawSourceMap(canvas, source, avatar, device, silhouette, text) {
+  const { width, height } = fittedCanvas(source);
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(source, 0, 0, width, height);
+  drawLettering(ctx, width, height, text);
+
+  for (const view of views) {
+    const sceneHeight = viewHeight(view.id, device, width);
+    const crop = cropWindow(view.id, device, width, sceneHeight, width / height);
+    const rect = { x: crop.x * width, y: crop.y * height, w: crop.w * width, h: crop.h * height };
+    if (view.id === silhouette) {
+      const layer = avatarImage(view.id, avatar, { showAvatar: true, showFrame: false });
+      if (layer) {
+        const box = avatarRect(view.id, width, sceneHeight);
+        const scale = rect.w / width;
+        const mask = document.createElement('canvas');
+        mask.width = mask.height = Math.max(1, Math.round(box.size * scale));
+        const maskCtx = mask.getContext('2d');
+        maskCtx.drawImage(layer, 0, 0, mask.width, mask.height);
+        maskCtx.globalCompositeOperation = 'source-in';
+        maskCtx.fillStyle = '#100d1db3';
+        maskCtx.fillRect(0, 0, mask.width, mask.height);
+        ctx.drawImage(mask, rect.x + box.x * scale, rect.y + box.y * scale);
+      }
+    }
+    ctx.strokeStyle = view.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (view.id === 'circle') {
+      ctx.ellipse(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, rect.h / 2, 0, 0, Math.PI * 2);
+    } else {
+      ctx.rect(rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3);
+    }
+    ctx.stroke();
+  }
+}

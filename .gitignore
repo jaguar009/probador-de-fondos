@@ -1,0 +1,9 @@
+runtime/
+node_modules/
+*.zip
+.env
+.env.*
+!.env.example
+.wrangler/
+.dev.vars
+.dev.vars.*
