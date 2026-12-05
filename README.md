@@ -21,7 +21,7 @@ GitHub Pages sirve la interfaz de `public/`. El Worker de Cloudflare ejecuta la 
 
 ## Fondo equipado en el perfil principal
 
-La miniatura que Roblox devuelve en la búsqueda pública contiene solo parte de la imagen y tiene menor resolución. El probador ajusta el recorte para cubrir el banner con los píxeles disponibles. Para usar toda la imagen, selecciona **Cargar fondo original** junto a **Ver perfil en Roblox**. El archivo queda asociado al usuario y al fondo equipado mientras mantengas abierta la pestaña. Puedes quitarlo y volver a la miniatura pública.
+Roblox suele ofrecer una miniatura de menor resolución y, para algunos fondos, recortada. Para usar la imagen completa en su resolución original, selecciona **Cargar fondo original** junto a **Ver perfil en Roblox**. El archivo queda guardado en este navegador para ese usuario y ese fondo equipado. Si ya lo cargaste en **Mi archivo**, el probador reconoce la imagen cuando puede compararla con una copia pública completa. También puedes elegir **Usar este archivo en Actual**. Con **Quitar original** vuelves a la imagen pública.
 
 Si ya tienes el archivo del autor, úsalo directamente. Si el fondo se muestra en tu sesión habitual de Roblox, puedes intentar guardar la imagen que carga el perfil 2D. En las herramientas del navegador, inspecciona el fondo del banner y busca `background-image` en **Estilos calculados**. Abre la imagen en ese navegador y guárdala como archivo. En el probador carga únicamente el archivo de imagen. La captura de pantalla del banner ya lleva aplicado el recorte y normalmente incluye el avatar.
 

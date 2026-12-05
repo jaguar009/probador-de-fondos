@@ -1,8 +1,8 @@
 import { avatarApiOrigin } from './api-config.js';
-import { inspectBackground } from './image-file.js';
+import { inspectBackground, matchesBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
 import { equippedCoverage, equippedPortrait, thumbnailEdgeShear } from './art-layout.js';
-import { setupProfileReference } from './profile-reference.js';
+import { accessProfileOriginal, setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
 const exampleUser = 'Roblox';
@@ -38,6 +38,7 @@ const fileName = document.querySelector('#file-name');
 const fileStatus = document.querySelector('#file-status');
 const fileDetails = document.querySelector('#file-details');
 const resetFile = document.querySelector('#reset-file');
+const useFileAsOriginal = document.querySelector('#use-file-as-original');
 const desktop = document.querySelector('#desktop');
 const mobile = document.querySelector('#mobile');
 const backdrops = document.querySelectorAll('.art');
@@ -78,12 +79,12 @@ function renderPortraits() {
   }
 }
 
+function equippedKey() {
+  return avatar?.equippedBackgroundAssetId ? `${avatar.id}:${avatar.equippedBackgroundAssetId}` : null;
+}
+
 function matchingOriginal() {
-  if (equippedOriginal && avatar?.id === equippedOriginal.userId
-      && avatar.equippedBackgroundAssetId === equippedOriginal.assetId) {
-    return equippedOriginal.background;
-  }
-  return null;
+  return equippedOriginal && equippedOriginal.key === equippedKey() ? equippedOriginal.background : null;
 }
 
 function renderAvatar() {
@@ -174,6 +175,8 @@ function reportEquippedBackground() {
   importReference.hidden = !avatar?.equippedBackgroundAssetId;
   importEquipped.textContent = original ? 'Cambiar fondo original' : 'Cargar fondo original';
   resetEquipped.hidden = !original;
+  useFileAsOriginal.hidden = !currentBackground?.file || !equippedKey()
+    || (Boolean(original) && equippedOriginal.file === currentBackground.file);
 
   if (activeProfileReference()) {
     const message = original || !avatar.equippedBackground
@@ -181,7 +184,8 @@ function reportEquippedBackground() {
       : 'El perfil principal muestra la captura de Roblox. La tarjeta usa la imagen pública.';
     feedback(equippedStatus, message, 'success');
   } else if (original) {
-    feedback(equippedStatus, `Archivo original cargado para @${avatar.username}.`, 'success');
+    const status = equippedOriginal.saved ? 'guardado en este navegador' : 'cargado en esta pestaña';
+    feedback(equippedStatus, `Archivo original ${status} para @${avatar.username}.`, 'success');
   } else if (avatar?.equippedBackgroundVariant === 'full' && avatar.equippedBackground) {
     feedback(equippedStatus, 'Imagen completa de Roblox con el recorte del perfil.', 'success');
   } else if (avatar?.equippedBackground) {
@@ -216,7 +220,8 @@ async function searchAvatar() {
     const result = await fetchAvatar(requestedUser, true, request.signal);
     if (request.signal.aborted) return;
     avatar = result;
-    profileReferences.setKey(avatar.equippedBackgroundAssetId ? `${avatar.id}:${avatar.equippedBackgroundAssetId}` : null);
+    profileReferences.setKey(equippedKey());
+    restoreOriginal();
     username.value = avatar.username;
     renderAvatar();
     renderBackdrop();
@@ -273,35 +278,87 @@ function renderBackdrop() {
   studio.update();
 }
 
-async function loadOriginal(file) {
-  if (!file || !avatar?.equippedBackgroundAssetId) return;
+function releaseOriginal() {
+  if (equippedOriginal) URL.revokeObjectURL(equippedOriginal.background.url);
+  equippedOriginal = undefined;
+}
+
+async function loadOriginal(file, { activate = true, restored = false } = {}) {
+  const key = equippedKey();
+  if (!file || !key) return;
   const selection = ++equippedSelection;
-  const { id: userId, equippedBackgroundAssetId: assetId } = avatar;
-  feedback(equippedStatus, 'Cargando la imagen completa del fondo equipado…');
+  if (activate) feedback(equippedStatus, 'Cargando la imagen completa del fondo equipado…');
+
+  let background;
   try {
-    const background = await inspectBackground(file, { profileImage: true });
-    if (selection !== equippedSelection || avatar?.id !== userId || avatar.equippedBackgroundAssetId !== assetId) {
-      URL.revokeObjectURL(background.url);
-      return;
-    }
-    if (equippedOriginal) URL.revokeObjectURL(equippedOriginal.background.url);
-    equippedOriginal = { userId, assetId, background: { ...background, width: background.image.naturalWidth, height: background.image.naturalHeight } };
-    backgroundMode = 'equipped';
-    showReference.checked = false;
-    renderBackdrop();
-    reportEquippedBackground();
+    background = await inspectBackground(file, { profileImage: true });
   } catch (error) {
-    if (selection === equippedSelection && avatar?.id === userId) feedback(equippedStatus, error.message, 'error');
+    if (activate && selection === equippedSelection && key === equippedKey()) {
+      feedback(equippedStatus, error.message, 'error');
+    }
+    return;
+  }
+  if (selection !== equippedSelection || key !== equippedKey()) {
+    URL.revokeObjectURL(background.url);
+    return;
+  }
+
+  releaseOriginal();
+  const original = {
+    key, file, saved: restored,
+    background: { ...background, width: background.image.naturalWidth, height: background.image.naturalHeight },
+  };
+  equippedOriginal = original;
+  if (activate) backgroundMode = 'equipped';
+  showReference.checked = false;
+  renderBackdrop();
+
+  if (!restored) {
+    try {
+      await accessProfileOriginal('put', key, file);
+      original.saved = true;
+      if (equippedOriginal === original) reportEquippedBackground();
+    } catch {
+      // The image remains available in this tab if the browser refuses local storage.
+    }
   }
 }
 
-function removeOriginal() {
-  equippedSelection++;
+function linkMatchingFile() {
+  const image = avatar?.equippedBackgroundVariant === 'full' && avatar.equippedBackground?.image;
+  if (!matchingOriginal() && image && currentBackground?.file && matchesBackground(currentBackground.image, image)) {
+    loadOriginal(currentBackground.file, { activate: false });
+  }
+}
+
+async function restoreOriginal() {
+  if (matchingOriginal()) return;
+  releaseOriginal();
+  const key = equippedKey();
+  const selection = ++equippedSelection;
+  if (!key) return;
+
+  const stored = await accessProfileOriginal('get', key).catch(() => null);
+  if (selection !== equippedSelection || key !== equippedKey()) return;
+  if (stored) await loadOriginal(stored, { activate: false, restored: true });
+  else linkMatchingFile();
+}
+
+async function removeOriginal() {
   if (!matchingOriginal()) return;
-  URL.revokeObjectURL(equippedOriginal.background.url);
-  equippedOriginal = undefined;
+  const original = equippedOriginal;
+  const selection = ++equippedSelection;
+  try {
+    await accessProfileOriginal('delete', original.key);
+  } catch {
+    if (original.saved && selection === equippedSelection) {
+      feedback(equippedStatus, 'No se pudo quitar el archivo guardado. Intenta de nuevo.', 'error');
+      return;
+    }
+  }
+  if (selection !== equippedSelection || equippedOriginal !== original) return;
+  releaseOriginal();
   renderBackdrop();
-  reportEquippedBackground();
   importEquipped.focus();
 }
 
@@ -346,7 +403,8 @@ async function loadFile(file) {
       return;
     }
 
-    setLocalBackground({ ...background, name: file.name });
+    setLocalBackground({ ...background, name: file.name, file });
+    linkMatchingFile();
     fileName.textContent = file.name;
     fileAction.textContent = 'Cambiar imagen';
     const warning = background.problems.length > 0;
@@ -401,7 +459,7 @@ const studio = setupStudio(() => {
 const profileReferences = setupProfileReference({
   onSave(reference, { restored } = {}) {
     profileReference = reference;
-    showReference.checked = true;
+    showReference.checked = !restored || !matchingOriginal();
     if (!restored) backgroundMode = 'equipped';
     renderBackdrop();
     if (!restored && activeProfileReference()) referenceImage.parentElement.scrollIntoView({ block: 'center' });
@@ -440,6 +498,7 @@ equippedFile.addEventListener('change', () => {
   equippedFile.value = '';
 });
 resetEquipped.addEventListener('click', removeOriginal);
+useFileAsOriginal.addEventListener('click', () => loadOriginal(currentBackground?.file));
 importReference.addEventListener('click', () => referenceFile.click());
 showReference.addEventListener('change', () => {
   renderProfileReference();

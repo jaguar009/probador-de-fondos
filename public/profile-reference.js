@@ -39,6 +39,10 @@ async function readWriteCapture(method, key, blob) {
   });
 }
 
+export function accessProfileOriginal(method, key, file) {
+  return readWriteCapture(method, `original:${key}`, file);
+}
+
 function limit(value, min, max) {
   return Math.max(min, Math.min(value, max));
 }

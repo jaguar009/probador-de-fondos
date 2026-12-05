@@ -53,6 +53,41 @@ export async function inspectBackground(file, { profileImage = false } = {}) {
   return { url, image: preview, format, width, height, bytes: file.size, alpha, color, problems, notes };
 }
 
+export function matchesBackground(first, second) {
+  const ratio = image => image.naturalWidth / image.naturalHeight;
+  if (Math.abs(ratio(first) / ratio(second) - 1) > .01) return false;
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 54;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return false;
+  ctx.imageSmoothingQuality = 'high';
+
+  const sample = image => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  };
+
+  try {
+    const a = sample(first);
+    const b = sample(second);
+    let error = 0;
+    let different = 0;
+    for (let pixel = 0; pixel < a.length; pixel += 4) {
+      const difference = Math.abs(a[pixel] - b[pixel]) + Math.abs(a[pixel + 1] - b[pixel + 1])
+        + Math.abs(a[pixel + 2] - b[pixel + 2]);
+      error += difference;
+      if (difference > 45) different++;
+    }
+    const pixels = a.length / 4;
+    // Allow resampling differences, but avoid assigning unrelated designs to Actual.
+    return error < 15 * pixels && different < .03 * pixels;
+  } catch {
+    return false;
+  }
+}
+
 function checkDimensions(width, height) {
   if (!width || !height || width < 0 || height < 0) {
     throw new Error('El archivo no contiene dimensiones de imagen válidas.');
