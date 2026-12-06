@@ -537,3 +537,66 @@ resetFile.addEventListener('click', resetBackdrop);
 const initialUsername = initialView.get('usuario');
 if (initialUsername && /^[A-Za-z0-9_]{1,20}$/.test(initialUsername)) username.value = initialUsername;
 searchAvatar();
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall back to execCommand when clipboard permissions are unavailable.
+    }
+  }
+  const helper = document.createElement('textarea');
+  helper.value = text;
+  helper.setAttribute('readonly', '');
+  helper.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+  document.body.append(helper);
+  helper.select();
+  const copied = document.execCommand('copy');
+  helper.remove();
+  if (!copied) throw new Error('clipboard_unavailable');
+}
+
+function setupSupport() {
+  const openSupport = document.querySelector('#open-support');
+  const closeSupport = document.querySelector('#close-support');
+  const supportDialog = document.querySelector('#support-dialog');
+  const copyButtons = document.querySelectorAll('[data-copy-handle]');
+  const resetTimers = new WeakMap();
+
+  if (openSupport && supportDialog) {
+    openSupport.addEventListener('click', () => supportDialog.showModal());
+    closeSupport?.addEventListener('click', () => supportDialog.close());
+    supportDialog.addEventListener('click', event => {
+      if (event.target === supportDialog) supportDialog.close();
+    });
+  }
+
+  for (const button of copyButtons) {
+    button.dataset.defaultLabel ??= button.textContent;
+    button.addEventListener('click', async () => {
+      const handle = button.dataset.copyHandle;
+      const statusEl = button.dataset.copyStatus ? document.getElementById(button.dataset.copyStatus) : null;
+      try {
+        await copyText(handle);
+        button.textContent = '¡Copiado!';
+        clearTimeout(resetTimers.get(button));
+        resetTimers.set(button, setTimeout(() => {
+          button.textContent = button.dataset.defaultLabel;
+        }, 2200));
+        if (statusEl) {
+          statusEl.hidden = false;
+          feedback(statusEl, `Usuario ${handle} copiado al portapapeles.`, 'success');
+        }
+      } catch {
+        if (statusEl) {
+          statusEl.hidden = false;
+          feedback(statusEl, `No se pudo copiar automáticamente. El usuario es ${handle}.`, 'warning');
+        }
+      }
+    });
+  }
+}
+
+setupSupport();

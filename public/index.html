@@ -14,7 +14,15 @@
   <header class="topbar">
     <div class="topbar-inner">
       <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Probador de fondos</span>
-      <a href="https://create.roblox.com/docs/es-es/avatar/backgrounds/specifications" target="_blank" rel="noopener noreferrer">Especificaciones de Roblox</a>
+      <nav class="topbar-actions" aria-label="Accesos rápidos">
+        <a class="topbar-link" href="https://create.roblox.com/docs/es-es/avatar/backgrounds/specifications" target="_blank" rel="noopener noreferrer">Especificaciones de Roblox</a>
+        <button type="button" class="support-pill" id="open-support" aria-haspopup="dialog" aria-controls="support-dialog">
+          <svg class="robux-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1.75 20.88 6.88v10.24L12 22.25 3.12 17.12V6.88L12 1.75Zm0 2.31L5.12 8.03v7.94L12 19.94l6.88-3.97V8.03L12 4.06ZM9 9h6v6H9V9Z"/>
+          </svg>
+          <span>Apoyar</span>
+        </button>
+      </nav>
     </div>
   </header>
 
@@ -219,6 +227,53 @@
         <p class="feedback" id="sheet-status" role="status">Incluye el banner, la tarjeta y la miniatura de la vista principal.</p>
       </div>
     </section>
+
+    <footer class="panel support-footer" id="apoyar" aria-labelledby="support-footer-title">
+      <div class="support-footer-copy">
+        <span class="support-badge" aria-hidden="true">
+          <svg class="robux-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 1.75 20.88 6.88v10.24L12 22.25 3.12 17.12V6.88L12 1.75Zm0 2.31L5.12 8.03v7.94L12 19.94l6.88-3.97V8.03L12 4.06ZM9 9h6v6H9V9Z"/>
+          </svg>
+        </span>
+        <div>
+          <h2 id="support-footer-title">¿Te sirvió el probador?</h2>
+          <p>Si esta herramienta te ayudó con tu fondo UGC, puedes apoyarme donando Robux a <strong>@Jaguar009ix</strong> en Roblox.</p>
+        </div>
+      </div>
+      <div class="support-actions">
+        <button type="button" class="secondary" data-copy-handle="Jaguar009ix" data-copy-status="footer-copy-status">Copiar usuario</button>
+        <a class="primary support-cta" href="https://www.roblox.com/users/4481541702/profile" target="_blank" rel="noopener noreferrer">Ver perfil en Roblox</a>
+      </div>
+      <p class="feedback support-status" id="footer-copy-status" role="status" aria-live="polite" hidden></p>
+    </footer>
   </main>
+
+  <dialog class="panel support-dialog" id="support-dialog" aria-labelledby="support-dialog-title">
+    <div class="support-dialog-body">
+      <div class="support-dialog-head">
+        <span class="support-eyebrow">Apoya el proyecto</span>
+        <button type="button" class="icon-close" id="close-support" aria-label="Cerrar ventana de apoyo">×</button>
+      </div>
+      <h2 id="support-dialog-title">¿Te sirvió el probador?</h2>
+      <p>Esta herramienta es gratuita y hecha para la comunidad de Roblox. Si te ayudó a probar o mejorar tu fondo UGC, puedes apoyarme donando Robux a mi cuenta.</p>
+      <div class="support-account">
+        <span class="support-badge" aria-hidden="true">
+          <svg class="robux-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 1.75 20.88 6.88v10.24L12 22.25 3.12 17.12V6.88L12 1.75Zm0 2.31L5.12 8.03v7.94L12 19.94l6.88-3.97V8.03L12 4.06ZM9 9h6v6H9V9Z"/>
+          </svg>
+        </span>
+        <div>
+          <span class="support-account-label">Usuario de Roblox</span>
+          <strong class="support-account-handle">@Jaguar009ix</strong>
+        </div>
+      </div>
+      <div class="support-actions">
+        <a class="primary support-cta" href="https://www.roblox.com/users/4481541702/profile" target="_blank" rel="noopener noreferrer">Abrir perfil en Roblox</a>
+        <button type="button" class="secondary" data-copy-handle="Jaguar009ix" data-copy-status="support-copy-status">Copiar Jaguar009ix</button>
+      </div>
+      <p class="feedback" id="support-copy-status" role="status" aria-live="polite" hidden></p>
+      <p class="feedback support-note">También puedes buscarme en Roblox o en experiencias de donación como PLS DONATE con el usuario <strong>Jaguar009ix</strong>. ¡Gracias por el apoyo!</p>
+    </div>
+  </dialog>
 </body>
 </html>
