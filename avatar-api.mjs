@@ -66,15 +66,32 @@ const fullBackgroundImageIds = new Map([
   [128422266252520, 74614733814759],
 ]);
 
-function getBackgroundThumbnail(assetId, format) {
+function getBackgroundThumbnail(assetId, format, size = '930x480') {
   const url = new URL('/v1/assets', 'https://thumbnails.roblox.com');
   url.search = new URLSearchParams({
     assetIds: String(assetId),
-    size: '930x480',
+    size,
     format,
     isCircular: 'false',
   });
   return readThumbnail(url, assetId).catch(() => null);
+}
+
+async function getProfileBackground(assetId) {
+  const fullImageId = fullBackgroundImageIds.get(assetId);
+  if (fullImageId) {
+    const fullImage = await getBackgroundThumbnail(fullImageId, 'Png');
+    if (fullImage?.url) {
+      return { status: 'available', url: fullImage.url, variant: 'full' };
+    }
+  }
+
+  // The JPEG of the catalog item is a centered crop, unlike the PNG of the image asset.
+  const preview = await getBackgroundThumbnail(assetId, 'Jpeg');
+  if (preview?.url) {
+    return { status: 'available', url: preview.url, variant: 'preview' };
+  }
+  return { status: 'unavailable' };
 }
 
 async function getEquippedBackground(id) {
@@ -89,20 +106,11 @@ async function getEquippedBackground(id) {
     return { status: 'unavailable' };
   }
 
-  const fullImageId = fullBackgroundImageIds.get(asset.id);
-  if (fullImageId) {
-    const fullImage = await getBackgroundThumbnail(fullImageId, 'Png');
-    if (fullImage?.url) {
-      return { assetId: asset.id, status: 'available', url: fullImage.url, variant: 'full' };
-    }
-  }
-
-  // The JPEG of the catalog item is a centered crop, unlike the PNG of the image asset.
-  const preview = await getBackgroundThumbnail(asset.id, 'Jpeg');
-  if (preview?.url) {
-    return { assetId: asset.id, status: 'available', url: preview.url, variant: 'preview' };
-  }
-  return { assetId: asset.id, status: 'unavailable' };
+  const [profile, marketplace] = await Promise.all([
+    getProfileBackground(asset.id),
+    getBackgroundThumbnail(asset.id, 'Png', '420x420'),
+  ]);
+  return { assetId: asset.id, ...profile, marketplaceThumbnail: marketplace?.url ?? null };
 }
 
 export async function getAvatar(username, includeOfficial) {
@@ -160,6 +168,7 @@ export async function getAvatar(username, includeOfficial) {
     equippedBackgroundAssetId: equippedBackground?.assetId ?? null,
     equippedBackgroundStatus: equippedBackground?.status ?? null,
     equippedBackgroundVariant: equippedBackground?.variant ?? null,
+    marketplaceThumbnail: equippedBackground?.marketplaceThumbnail ?? null,
   };
   const cacheable = equippedBackground?.status !== 'unavailable'
     && results.every(result => result.status === 'fulfilled' && result.value.url);

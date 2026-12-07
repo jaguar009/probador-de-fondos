@@ -102,7 +102,7 @@
         </section>
       </aside>
 
-      <div class="gallery" aria-label="Vistas de perfil">
+      <div class="gallery" aria-label="Vistas del fondo">
         <section class="panel preview-panel profile" aria-labelledby="profile-heading">
           <h2 id="profile-heading">Perfil principal</h2>
           <section class="reference-editor" id="profile-reference-editor" aria-labelledby="reference-editor-heading" hidden>
@@ -172,6 +172,20 @@
             </div>
           </div>
         </section>
+
+        <section class="panel preview-panel marketplace" id="tienda" aria-labelledby="marketplace-heading">
+          <div class="marketplace-heading">
+            <div>
+              <h2 id="marketplace-heading">Tienda de Roblox</h2>
+              <p class="preview-note" id="marketplace-source">Recorte cuadrado de la ficha.</p>
+            </div>
+            <a id="marketplace-link" target="_blank" rel="noopener noreferrer" hidden>Ver ficha en Roblox</a>
+          </div>
+          <div class="scene marketplace-scene">
+            <div class="art-layer"><img class="art" src="./demo-background.jpg" alt="Vista previa cuadrada del fondo"></div>
+            <img id="marketplace-native" alt="Miniatura oficial del fondo en Roblox" hidden>
+          </div>
+        </section>
       </div>
     </div>
     <section id="herramientas" class="tools-workspace" aria-labelledby="tools-title">
@@ -196,7 +210,7 @@
           <div class="source-editor">
             <label class="mask-control">Silueta sobre el original <select id="guide-avatar"><option value="profile">Perfil principal</option><option value="card">Tarjeta</option><option value="circle">Miniatura</option><option value="off">Ocultar silueta</option></select></label>
             <canvas id="source-map" aria-label="Imagen original con recortes y silueta"></canvas>
-            <div class="guide-key"><span>Perfil principal</span><span>Tarjeta</span><span>Miniatura</span></div>
+            <div class="guide-key"><span>Perfil principal</span><span>Tarjeta</span><span>Miniatura</span><span>Tienda</span></div>
             <p class="feedback">Toca o arrastra sobre la imagen para mover el texto. Las líneas muestran los recortes de la simulación.</p>
             <div class="editor-views" id="editor-views"></div>
           </div>
@@ -224,7 +238,7 @@
       </details>
       <div class="export-actions">
         <button id="export-sheet" type="button" class="primary tool-action">Exportar hoja de muestra PNG</button>
-        <p class="feedback" id="sheet-status" role="status">Incluye el banner, la tarjeta y la miniatura de la vista principal.</p>
+        <p class="feedback" id="sheet-status" role="status">Incluye el banner, la tarjeta, la miniatura circular y la vista de la tienda.</p>
       </div>
     </section>
 

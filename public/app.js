@@ -1,7 +1,7 @@
 import { avatarApiOrigin } from './api-config.js';
 import { inspectBackground, matchesBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
-import { cardPlacement, circlePlacement, equippedCoverage, equippedPortrait, thumbnailEdgeShear } from './art-layout.js';
+import { cardPlacement, circlePlacement, equippedCoverage, equippedPortrait, marketplaceZoom, thumbnailEdgeShear } from './art-layout.js';
 import { accessProfileOriginal, setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
@@ -45,9 +45,13 @@ const backdrops = document.querySelectorAll('.art');
 const bodies = document.querySelectorAll('.avatar-body');
 const portraits = document.querySelectorAll('.avatar-portrait');
 const circularSource = document.querySelector('#circular-source');
+const marketplaceSource = document.querySelector('#marketplace-source');
+const marketplaceLink = document.querySelector('#marketplace-link');
+const marketplaceNative = document.querySelector('#marketplace-native');
 const names = document.querySelectorAll('.display-name');
 const handles = document.querySelectorAll('.handle');
 const initialView = new URLSearchParams(location.search);
+workspace.style.setProperty('--marketplace-zoom', marketplaceZoom);
 for (const [property, value] of Object.entries(circlePlacement)) {
   workspace.style.setProperty(`--circle-crop-${property}`, value);
 }
@@ -86,6 +90,19 @@ function renderPortraits() {
   for (const portrait of portraits) {
     portrait.parentElement.toggleAttribute('data-native-background', Boolean(native));
   }
+}
+
+function renderMarketplace(backgroundUrl) {
+  const equipped = backgroundMode === 'equipped';
+  const official = equipped && avatar?.marketplaceThumbnail;
+  const assetId = equipped ? avatar?.equippedBackgroundAssetId : null;
+  updateImages([marketplaceNative], official?.url);
+  marketplaceNative.parentElement.toggleAttribute('data-native-background', Boolean(official));
+  marketplaceLink.hidden = !assetId;
+  if (assetId) marketplaceLink.href = `https://www.roblox.com/catalog/${assetId}`;
+  marketplaceSource.textContent = official ? 'Miniatura oficial del artículo.'
+    : backgroundUrl ? 'Recorte cuadrado de la ficha.'
+    : 'Selecciona un fondo para ver su miniatura.';
 }
 
 function equippedKey() {
@@ -147,13 +164,14 @@ async function fetchAvatar(name, includeOfficial, signal) {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'La búsqueda en Roblox no se completó.');
 
-  const [fullBody, headshot, framedHeadshot, equippedBackground, officialHeadshot, officialHeadshotNoFrame] = await Promise.all([
+  const [fullBody, headshot, framedHeadshot, equippedBackground, officialHeadshot, officialHeadshotNoFrame, marketplaceThumbnail] = await Promise.all([
     availableImage(result.fullBody),
     availableImage(result.headshot),
     availableImage(result.framedHeadshot),
     availableImage(result.equippedBackground),
     availableImage(result.equippedBackgroundAssetId ? result.officialHeadshot : null),
     availableImage(result.equippedBackgroundAssetId ? result.officialHeadshotNoFrame : null),
+    availableImage(result.marketplaceThumbnail),
   ]);
   if (!fullBody && !headshot && !framedHeadshot) {
     throw new Error('No se pudieron cargar las imágenes del avatar. Intenta de nuevo.');
@@ -171,6 +189,7 @@ async function fetchAvatar(name, includeOfficial, signal) {
       officialHeadshotNoFrame: officialHeadshotNoFrame?.image,
     },
     equippedBackground,
+    marketplaceThumbnail,
     previewShear: equippedBackground && result.equippedBackgroundVariant === 'preview'
       ? thumbnailEdgeShear(equippedBackground.image) : null,
   };
@@ -199,8 +218,8 @@ function reportEquippedBackground() {
     feedback(equippedStatus, 'Imagen completa de Roblox con el recorte del perfil.', 'success');
   } else if (avatar?.equippedBackground) {
     feedback(equippedStatus, 'Miniatura pública. Los extremos del banner son aproximados.', 'warning');
-  } else if (equippedPortrait(avatar, true)) {
-    feedback(equippedStatus, 'La miniatura circular oficial está disponible. Carga el original para ver el fondo del perfil y la tarjeta.', 'warning');
+  } else if (equippedPortrait(avatar, true) || avatar?.marketplaceThumbnail) {
+    feedback(equippedStatus, 'Hay miniaturas oficiales de Roblox. Carga el original para ver el fondo del perfil y la tarjeta.', 'warning');
   } else if (avatar?.equippedBackgroundStatus === 'none') {
     feedback(equippedStatus, 'Esta cuenta no tiene un fondo equipado.');
   } else if (avatar) {
@@ -258,7 +277,7 @@ async function searchAvatar() {
 function renderBackdrop() {
   const original = matchingOriginal();
   const equipped = original || avatar?.equippedBackground;
-  const hasEquipped = Boolean(equipped || profileReference || equippedPortrait(avatar, true));
+  const hasEquipped = Boolean(equipped || profileReference || equippedPortrait(avatar, true) || avatar?.marketplaceThumbnail);
   if (backgroundMode === 'equipped' && !hasEquipped) backgroundMode = currentBackground ? 'file' : 'none';
 
   const background = backgroundMode === 'equipped' ? equipped : currentBackground;
@@ -284,6 +303,7 @@ function renderBackdrop() {
   fileModeLabel.textContent = currentBackground ? 'Mi archivo' : 'Ejemplo';
   for (const mode of backgroundModes) mode.checked = mode.value === backgroundMode;
   updateImages(backdrops, url);
+  renderMarketplace(url);
   renderPortraits();
   renderProfileReference();
   studio.update();

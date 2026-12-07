@@ -41,11 +41,11 @@ El probador guarda las referencias en el navegador de esta computadora y las aso
 - **Texto.** Escribe una frase, elige fuente y color y modifica el tamaño o la curva. Puedes moverla con los deslizadores o arrastrando sobre la imagen. El ajuste para la miniatura centra un arco inicial. La vista principal muestra el texto con **Mi archivo** o **Ejemplo**.
 - **Comparación A/B.** Carga el fondo A en el selector principal y el fondo B en el comparador. A incluye el texto editable y B muestra su imagen original, con el mismo avatar en ambos.
 - **Varios avatares.** Añade hasta dos cuentas al avatar principal. Las tres se prueban con el fondo activo y los ajustes de la vista principal.
-- **Exportación.** El JPG guarda el fondo A con el texto integrado, en 2560 × 1440 y sRGB. Si la imagen tiene otra proporción, aplica un recorte central a 16:9. La hoja PNG guarda las tres vistas de la selección actual, incluida la miniatura de 105 px.
+- **Exportación.** El JPG guarda el fondo A con el texto integrado, en 2560 × 1440 y sRGB. Si la imagen tiene otra proporción, aplica un recorte central a 16:9. La hoja PNG guarda el banner, la tarjeta, la miniatura de 105 px y la vista de la tienda.
 
 El ZIP portátil para Windows x64 incluye Node.js y se inicia con `Iniciar.cmd` después de extraer toda la carpeta.
 
-El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. La tarjeta simula un encuadre panorámico del perfil. En **Actual**, el círculo muestra la miniatura oficial de Roblox si está disponible. En **Mi archivo**, puedes revisar el recorte circular antes de subir el fondo. El mapa y la exportación usan los mismos encuadres.
+El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. La tarjeta simula un encuadre panorámico del perfil. En **Actual**, el círculo muestra la miniatura oficial de Roblox si está disponible. En **Mi archivo**, puedes revisar el recorte circular antes de subir el fondo. La vista de **Tienda de Roblox** simula el recorte cuadrado centrado en **Mi archivo**. En **Actual**, muestra la miniatura oficial de la ficha cuando Roblox la devuelve. El mapa y la exportación usan los mismos encuadres.
 
 La comprobación del formato y las vistas sirven para preparar el archivo. La validación y moderación definitivas ocurren en Creator Hub. El visor 3D interactivo de Roblox usa otra proyección.
 

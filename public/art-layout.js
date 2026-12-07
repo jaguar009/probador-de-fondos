@@ -2,6 +2,7 @@ export const views = [
   { id: 'profile', name: 'Perfil principal', color: '#92defa' },
   { id: 'card', name: 'Tarjeta de perfil', color: '#ffd27d' },
   { id: 'circle', name: 'Miniatura circular', color: '#efa8ff' },
+  { id: 'marketplace', name: 'Tienda de Roblox', color: '#ccef98' },
 ];
 
 const fonts = {
@@ -12,6 +13,7 @@ const fonts = {
 };
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export const equippedCoverage = 2 / 3;
+export const marketplaceZoom = 1.5;
 // Crop measured against Roblox's public circular thumbnails.
 export const circlePlacement = { zoom: 1.92, x: .509, y: .585 };
 export const cardPlacement = {
@@ -39,16 +41,17 @@ export function fittedCanvas(source, edge = 960) {
 }
 
 export function viewHeight(view, device, width) {
-  if (view === 'circle') return width;
+  if (view === 'circle' || view === 'marketplace') return width;
   if (view === 'card') return width * (device === 'mobile' ? cardPlacement.mobileHeight : cardPlacement.desktopHeight);
   return width / (device === 'mobile' ? 4 / 3 : 970 / 300);
 }
 
 // Match the image placement in styles.css.
 export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewOffset) {
+  const marketplace = view === 'marketplace';
   const { zoom, x, y } = view === 'profile'
     ? (device === 'mobile' ? { zoom: 1.353, x: .5, y: .78 } : { zoom: 2.5, x: .5, y: .64 })
-    : circlePlacement;
+    : marketplace ? { zoom: coverage < 1 ? 1 : marketplaceZoom, x: .5, y: .5 } : circlePlacement;
   const card = view === 'card';
   // The public JPEG is a crop of a 16:9 image and may have a different aspect ratio.
   const fullRatio = card && coverage < 1 ? 16 / 9 : imageRatio;
@@ -58,7 +61,8 @@ export function cropWindow(view, device, width, height, imageRatio, coverage = 1
   const fullTop = card ? -fullHeight * cardPlacement.artTop : (height - fullHeight) * y;
   const desktopThumbnail = view === 'profile' && device === 'desktop' && desktopPreviewOffset != null;
   // In the desktop banner, keep the central thumbnail at its scale in the original image.
-  const sourceHeight = fullHeight * coverage;
+  // A catalog derivative already contains the vertical crop used by its square thumbnail.
+  const sourceHeight = fullHeight * (marketplace ? 1 : coverage);
   const artHeight = card ? sourceHeight : desktopThumbnail
     ? Math.max(height, sourceHeight)
     : Math.max(height, width / imageRatio, sourceHeight);
@@ -111,7 +115,7 @@ export function drawLettering(ctx, width, height, text) {
 }
 
 function avatarImage(view, avatar, opts) {
-  if (!opts.showAvatar || !avatar) return null;
+  if (view === 'marketplace' || !opts.showAvatar || !avatar) return null;
   if (view !== 'circle') return avatar.renders.fullBody;
   return (opts.showFrame && avatar.renders.framedHeadshot) || avatar.renders.headshot;
 }
@@ -187,11 +191,12 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
     return;
   }
   const useEquipped = Boolean(source && source === opts.equippedSource);
-  const nativeCircle = opts.mode === 'equipped' && source === opts.equippedSource
-    && view === 'circle' && opts.showAvatar
-    && avatar?.id === opts.equippedAvatarId && equippedPortrait(avatar, opts.showFrame);
-  if (nativeCircle) {
-    ctx.drawImage(nativeCircle, 0, 0, width, height);
+  const canUseOfficial = opts.mode === 'equipped' && source === opts.equippedSource
+    && avatar?.id === opts.equippedAvatarId;
+  const official = canUseOfficial && (view === 'marketplace' ? avatar?.marketplaceThumbnail?.image
+    : view === 'circle' && opts.showAvatar && equippedPortrait(avatar, opts.showFrame));
+  if (official) {
+    ctx.drawImage(official, 0, 0, width, height);
     ctx.restore();
     return;
   }

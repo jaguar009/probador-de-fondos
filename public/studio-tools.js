@@ -56,7 +56,7 @@ function previewTile(view, source, avatar, state, text) {
   const caption = document.createElement('figcaption');
   const canvas = document.createElement('canvas');
   caption.textContent = view.name;
-  const width = view.id === 'circle' ? 210 : 680;
+  const width = view.id === 'circle' ? 210 : view.id === 'marketplace' ? 420 : 680;
   canvas.width = width;
   canvas.height = Math.round(viewHeight(view.id, state.device, width));
   canvas.setAttribute('aria-label', view.name);
@@ -152,7 +152,7 @@ export function setupStudio(getState, fetchAvatar) {
         });
         column.append(remove);
       }
-      column.append(...views.map(view => previewTile(view, source, avatar, state, text)));
+      column.append(...views.filter(view => view.id !== 'marketplace').map(view => previewTile(view, source, avatar, state, text)));
       container.append(column);
     }
   }
@@ -335,8 +335,10 @@ export function setupStudio(getState, fetchAvatar) {
       const cardWidth = 690;
       const cardHeight = Math.round(viewHeight('card', state.device, cardWidth));
       const secondRow = bannerHeight + 187;
+      const marketplaceTop = secondRow + 164;
+      const marketplaceSize = 284;
       sheet.width = 1104;
-      sheet.height = secondRow + cardHeight + 40;
+      sheet.height = Math.max(secondRow + cardHeight, marketplaceTop + marketplaceSize) + 40;
       const ctx = sheet.getContext('2d');
       const text = state.mode === 'file' ? textSettings() : null;
       ctx.fillStyle = '#151c16';
@@ -348,9 +350,11 @@ export function setupStudio(getState, fetchAvatar) {
       ctx.fillText(state.profileReference ? 'Perfil principal · Captura de Roblox' : 'Perfil principal', 40, 105);
       ctx.fillText('Tarjeta de perfil', 40, secondRow - 15);
       ctx.fillText('Miniatura · 105 px', 780, secondRow - 15);
+      ctx.fillText('Tienda de Roblox', 780, marketplaceTop - 15);
       drawScene(ctx, 'profile', state.device, 40, 120, bannerWidth, bannerHeight, source, state.avatar, state, text);
       drawScene(ctx, 'card', state.device, 40, secondRow, cardWidth, cardHeight, source, state.avatar, state, text);
       drawScene(ctx, 'circle', state.device, 780, secondRow, 105, 105, source, state.avatar, state, text);
+      drawScene(ctx, 'marketplace', state.device, 780, marketplaceTop, marketplaceSize, marketplaceSize, source, state.avatar, state, text);
       await download(await canvasBlob(sheet, 'image/png'), 'hoja-de-muestra.png');
       setStatus(status, 'Hoja de muestra exportada.', 'success');
     } catch (error) {
