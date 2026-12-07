@@ -1,5 +1,5 @@
 import { inspectBackground } from './image-file.js';
-import { drawLettering, drawScene, drawSourceMap, fittedCanvas, viewHeight, views } from './art-layout.js';
+import { cropWindow, drawLettering, drawScene, drawSourceMap, fittedCanvas, viewHeight, views } from './art-layout.js';
 
 function element(id) {
   return document.getElementById(id);
@@ -212,8 +212,11 @@ export function setupStudio(getState, fetchAvatar) {
   for (const section of sections) section.addEventListener('toggle', update);
   element('guide-avatar').addEventListener('change', update);
   element('center-arc').addEventListener('click', () => {
-    inputs.x.value = 50;
-    inputs.y.value = 32;
+    const source = artwork(getState());
+    const ratio = source ? source.naturalWidth / source.naturalHeight : 16 / 9;
+    const crop = cropWindow('circle', 'desktop', 1, 1, ratio);
+    inputs.x.value = Math.round((crop.x + crop.w / 2) * 100);
+    inputs.y.value = Math.round((crop.y + crop.h * .28) * 100);
     inputs.curve.value = 65;
     update();
     inputs.text.focus();
@@ -317,7 +320,10 @@ export function setupStudio(getState, fetchAvatar) {
     const state = getState();
     const source = visibleArtwork(state);
     if (!source && !state.profileReference && state.mode !== 'none') {
-      setStatus(status, 'Espera a que se cargue el fondo.', 'warning');
+      const message = state.mode === 'equipped'
+        ? 'Carga el fondo original para exportar la hoja completa.'
+        : 'Espera a que se cargue el fondo.';
+      setStatus(status, message, 'warning');
       return;
     }
     button.disabled = true;

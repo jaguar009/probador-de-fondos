@@ -31,7 +31,7 @@ Si ya tienes el archivo del autor, úsalo directamente. Si el fondo se muestra e
 2. En el probador, busca el mismo usuario y elige **Cargar captura del banner**. Delimita solo el banner dentro de la captura y confirma el recorte.
 3. Selecciona **Actual** en escritorio con el avatar visible para ver esa referencia estática. Si exportas la hoja PNG con la referencia visible, la hoja incluye ese mismo banner.
 
-La captura muestra el fondo, el encuadre y el avatar tal como estaban al tomarla. Si cambia su aspecto, reemplaza la referencia con una captura reciente. La tarjeta, la miniatura circular y la vista móvil se calculan como aproximaciones.
+La captura muestra el fondo, el encuadre y el avatar tal como estaban al tomarla. Si cambia su aspecto, reemplaza la referencia con una captura reciente. La captura solo sustituye al banner de escritorio; las demás vistas usan sus propias imágenes y recortes.
 
 El probador guarda las referencias en el navegador de esta computadora y las asocia con el perfil y el fondo equipado. Las capturas quedan en ese navegador y el ZIP portátil se distribuye sin ellas.
 
@@ -45,7 +45,7 @@ El probador guarda las referencias en el navegador de esta computadora y las aso
 
 El ZIP portátil para Windows x64 incluye Node.js y se inicia con `Iniciar.cmd` después de extraer toda la carpeta.
 
-El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. En la miniatura circular de **Actual**, el probador muestra la composición de Roblox cuando está disponible.
+El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. En **Actual**, la tarjeta cuadrada de cuerpo completo y la miniatura circular muestran las composiciones oficiales de Roblox cuando están disponibles. **Mi archivo** simula sus recortes para que puedas revisar qué zonas quedan visibles antes de subir un fondo. El mapa y la exportación usan los mismos recortes.
 
 La comprobación del formato y las vistas sirven para preparar el archivo. La validación y moderación definitivas ocurren en Creator Hub. El visor 3D interactivo de Roblox usa otra proyección.
 

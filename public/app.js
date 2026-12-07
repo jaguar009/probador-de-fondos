@@ -1,7 +1,7 @@
 import { avatarApiOrigin } from './api-config.js';
 import { inspectBackground, matchesBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
-import { equippedCoverage, equippedPortrait, thumbnailEdgeShear } from './art-layout.js';
+import { equippedCoverage, equippedPortrait, thumbnailEdgeShear, thumbnailPlacement } from './art-layout.js';
 import { accessProfileOriginal, setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
@@ -42,11 +42,19 @@ const useFileAsOriginal = document.querySelector('#use-file-as-original');
 const desktop = document.querySelector('#desktop');
 const mobile = document.querySelector('#mobile');
 const backdrops = document.querySelectorAll('.art');
-const bodies = document.querySelectorAll('.avatar-body');
+const profileBody = document.querySelector('.profile-scene .avatar-body');
+const cardBody = document.querySelector('.card-scene .avatar-body');
+const cardSource = document.querySelector('#card-source');
 const portraits = document.querySelectorAll('.avatar-portrait');
+const circularSource = document.querySelector('#circular-source');
 const names = document.querySelectorAll('.display-name');
 const handles = document.querySelectorAll('.handle');
 const initialView = new URLSearchParams(location.search);
+for (const [view, placement] of Object.entries(thumbnailPlacement)) {
+  for (const [property, value] of Object.entries(placement)) {
+    workspace.style.setProperty(`--${view}-crop-${property}`, value);
+  }
+}
 
 let avatar;
 let avatarRequest;
@@ -74,6 +82,7 @@ function renderPortraits() {
   const framedPortrait = showFrame.checked ? avatar?.framedHeadshot : null;
   const native = backgroundMode === 'equipped' && showAvatar.checked && equippedPortrait(avatar, showFrame.checked);
   updateImages(portraits, native?.src || framedPortrait || avatar?.headshot);
+  circularSource.textContent = native ? 'Miniatura oficial de Roblox.' : 'Simulación del recorte de Roblox.';
   for (const portrait of portraits) {
     portrait.parentElement.toggleAttribute('data-native-background', Boolean(native));
   }
@@ -87,9 +96,17 @@ function matchingOriginal() {
   return equippedOriginal && equippedOriginal.key === equippedKey() ? equippedOriginal.background : null;
 }
 
+function renderCard() {
+  const native = backgroundMode === 'equipped' && showAvatar.checked && avatar?.renders.officialFullBody;
+  updateImages([cardBody], native?.src || avatar?.fullBody);
+  cardBody.parentElement.toggleAttribute('data-native-background', Boolean(native));
+  cardSource.textContent = native ? 'Miniatura oficial de cuerpo completo.' : 'Simulación de cuerpo completo.';
+}
+
 function renderAvatar() {
   renderPortraits();
-  updateImages(bodies, avatar?.fullBody);
+  renderCard();
+  updateImages([profileBody], avatar?.fullBody);
   workspace.dataset.avatar = String(showAvatar.checked);
   names.forEach(name => { name.textContent = avatar?.displayName ?? 'Avatar de ejemplo'; });
   handles.forEach(handle => { handle.textContent = `@${avatar?.username ?? exampleUser}`; });
@@ -138,11 +155,12 @@ async function fetchAvatar(name, includeOfficial, signal) {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'La búsqueda en Roblox no se completó.');
 
-  const [fullBody, headshot, framedHeadshot, equippedBackground, officialHeadshot, officialHeadshotNoFrame] = await Promise.all([
+  const [fullBody, headshot, framedHeadshot, equippedBackground, officialFullBody, officialHeadshot, officialHeadshotNoFrame] = await Promise.all([
     availableImage(result.fullBody),
     availableImage(result.headshot),
     availableImage(result.framedHeadshot),
     availableImage(result.equippedBackground),
+    availableImage(result.equippedBackgroundAssetId ? result.officialFullBody : null),
     availableImage(result.equippedBackgroundAssetId ? result.officialHeadshot : null),
     availableImage(result.equippedBackgroundAssetId ? result.officialHeadshotNoFrame : null),
   ]);
@@ -158,6 +176,7 @@ async function fetchAvatar(name, includeOfficial, signal) {
       fullBody: fullBody?.image,
       headshot: headshot?.image,
       framedHeadshot: framedHeadshot?.image,
+      officialFullBody: officialFullBody?.image,
       officialHeadshot: officialHeadshot?.image,
       officialHeadshotNoFrame: officialHeadshotNoFrame?.image,
     },
@@ -190,6 +209,8 @@ function reportEquippedBackground() {
     feedback(equippedStatus, 'Imagen completa de Roblox con el recorte del perfil.', 'success');
   } else if (avatar?.equippedBackground) {
     feedback(equippedStatus, 'Miniatura pública. Los extremos del banner son aproximados.', 'warning');
+  } else if (equippedPortrait(avatar, true) || avatar?.renders.officialFullBody) {
+    feedback(equippedStatus, 'Hay miniaturas oficiales de Roblox. Carga el original para ver el fondo del banner.', 'warning');
   } else if (avatar?.equippedBackgroundStatus === 'none') {
     feedback(equippedStatus, 'Esta cuenta no tiene un fondo equipado.');
   } else if (avatar) {
@@ -247,7 +268,7 @@ async function searchAvatar() {
 function renderBackdrop() {
   const original = matchingOriginal();
   const equipped = original || avatar?.equippedBackground;
-  const hasEquipped = Boolean(equipped || profileReference);
+  const hasEquipped = Boolean(equipped || profileReference || equippedPortrait(avatar, true) || avatar?.renders.officialFullBody);
   if (backgroundMode === 'equipped' && !hasEquipped) backgroundMode = currentBackground ? 'file' : 'none';
 
   const background = backgroundMode === 'equipped' ? equipped : currentBackground;
@@ -274,6 +295,7 @@ function renderBackdrop() {
   for (const mode of backgroundModes) mode.checked = mode.value === backgroundMode;
   updateImages(backdrops, url);
   renderPortraits();
+  renderCard();
   renderProfileReference();
   studio.update();
 }
