@@ -14,6 +14,16 @@ const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export const equippedCoverage = 2 / 3;
 // Crop measured against Roblox's public circular thumbnails.
 export const circlePlacement = { zoom: 1.92, x: .509, y: .585 };
+export const cardPlacement = {
+  desktopHeight: .76,
+  mobileHeight: .8,
+  artWidth: 1.7,
+  artTop: .204,
+  avatarSize: .477,
+  avatarTop: .15,
+  fadeStart: .53,
+  identityTop: .638,
+};
 
 export function equippedPortrait(avatar, showFrame) {
   const renders = avatar?.renders;
@@ -30,7 +40,7 @@ export function fittedCanvas(source, edge = 960) {
 
 export function viewHeight(view, device, width) {
   if (view === 'circle') return width;
-  if (view === 'card') return width / (device === 'mobile' ? 1.25 : 1.5);
+  if (view === 'card') return width * (device === 'mobile' ? cardPlacement.mobileHeight : cardPlacement.desktopHeight);
   return width / (device === 'mobile' ? 4 / 3 : 970 / 300);
 }
 
@@ -39,21 +49,24 @@ export function cropWindow(view, device, width, height, imageRatio, coverage = 1
   const { zoom, x, y } = view === 'profile'
     ? (device === 'mobile' ? { zoom: 1.353, x: .5, y: .78 } : { zoom: 2.5, x: .5, y: .64 })
     : circlePlacement;
-  const fullHeight = view === 'card'
-    ? Math.max(height, width * 1.704 / imageRatio)
+  const card = view === 'card';
+  // The public JPEG is a crop of a 16:9 image and may have a different aspect ratio.
+  const fullRatio = card && coverage < 1 ? 16 / 9 : imageRatio;
+  const fullHeight = card
+    ? Math.max(height, width * cardPlacement.artWidth / fullRatio)
     : Math.max(height * zoom, width / imageRatio);
-  const fullTop = view === 'card'
-    ? Math.max(height - fullHeight, -fullHeight * .204)
-    : (height - fullHeight) * y;
+  const fullTop = card ? -fullHeight * cardPlacement.artTop : (height - fullHeight) * y;
   const desktopThumbnail = view === 'profile' && device === 'desktop' && desktopPreviewOffset != null;
   // In the desktop banner, keep the central thumbnail at its scale in the original image.
-  const artHeight = desktopThumbnail
-    ? Math.max(height, fullHeight * coverage)
-    : Math.max(height, width / imageRatio, fullHeight * coverage);
+  const sourceHeight = fullHeight * coverage;
+  const artHeight = card ? sourceHeight : desktopThumbnail
+    ? Math.max(height, sourceHeight)
+    : Math.max(height, width / imageRatio, sourceHeight);
   const artWidth = artHeight * imageRatio;
   const left = (width - artWidth) * (view === 'circle' ? x : .5);
   const topOffset = desktopThumbnail ? height * desktopPreviewOffset : 0;
-  const top = Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2 + topOffset));
+  const sourceTop = fullTop + (fullHeight - artHeight) / 2 + topOffset;
+  const top = card ? sourceTop : Math.max(height - artHeight, Math.min(0, sourceTop));
   return {
     x: -left / artWidth,
     y: -top / artHeight,
@@ -104,10 +117,9 @@ function avatarImage(view, avatar, opts) {
 }
 
 function avatarRect(view, width, height) {
-  const availableHeight = view === 'card' ? height * .86 : height;
-  const size = Math.min(width, availableHeight);
-  const offset = view === 'card' ? height * .08 : 0;
-  return { x: (width - size) / 2, y: height - offset - availableHeight + (availableHeight - size) / 2, size };
+  const size = view === 'card' ? width * cardPlacement.avatarSize : Math.min(width, height);
+  const y = view === 'card' ? width * cardPlacement.avatarTop : (height - size) / 2;
+  return { x: (width - size) / 2, y, size };
 }
 
 export function thumbnailEdgeShear(image) {
@@ -183,33 +195,40 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
     ctx.restore();
     return;
   }
-  ctx.fillStyle = '#25272b';
+  ctx.fillStyle = view === 'card' && source ? '#141619' : '#25272b';
   ctx.fillRect(0, 0, width, height);
+  let backgroundBottom = height;
   if (source) {
     const coverage = useEquipped && opts.equippedIsPreview ? equippedCoverage : 1;
     const desktopPreviewOffset = useEquipped && opts.equippedIsPreview ? opts.desktopPreviewOffset : undefined;
     const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewOffset);
     const artWidth = width / crop.w;
     const artHeight = height / crop.h;
+    const artTop = -crop.y * artHeight;
+    backgroundBottom = artTop + artHeight;
     ctx.save();
-    ctx.translate(-crop.x * artWidth, -crop.y * artHeight);
-    if (artWidth < width) drawPreviewMargins(ctx, source, artWidth, artHeight, opts.previewShear ?? [0, 0]);
+    ctx.translate(-crop.x * artWidth, artTop);
+    if (view === 'profile' && artWidth < width) drawPreviewMargins(ctx, source, artWidth, artHeight, opts.previewShear ?? [0, 0]);
     ctx.drawImage(source, 0, 0, artWidth, artHeight);
     drawLettering(ctx, artWidth, artHeight, text);
     ctx.restore();
+  }
+  if (view === 'card' && source) {
+    const end = Math.min(height, backgroundBottom);
+    const start = Math.min(width * cardPlacement.fadeStart, end * .8);
+    const fade = ctx.createLinearGradient(0, start, 0, end);
+    fade.addColorStop(0, '#14161900');
+    fade.addColorStop(.18, '#1416191f');
+    fade.addColorStop(.46, '#1416196e');
+    fade.addColorStop(.72, '#141619d1');
+    fade.addColorStop(1, '#141619');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, start, width, end - start);
   }
   const avatarLayer = avatarImage(view, avatar, opts);
   if (avatarLayer) {
     const box = avatarRect(view, width, height);
     ctx.drawImage(avatarLayer, box.x, box.y, box.size, box.size);
-  }
-  if (view === 'card') {
-    const fade = ctx.createLinearGradient(0, height * .69, 0, height);
-    fade.addColorStop(0, '#14161900');
-    fade.addColorStop(.42, '#1416193d');
-    fade.addColorStop(1, '#141619');
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, height * .69, width, height * .31);
   }
   ctx.restore();
 }

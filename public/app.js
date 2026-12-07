@@ -1,7 +1,7 @@
 import { avatarApiOrigin } from './api-config.js';
 import { inspectBackground, matchesBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
-import { circlePlacement, equippedCoverage, equippedPortrait, thumbnailEdgeShear } from './art-layout.js';
+import { cardPlacement, circlePlacement, equippedCoverage, equippedPortrait, thumbnailEdgeShear } from './art-layout.js';
 import { accessProfileOriginal, setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
@@ -50,6 +50,10 @@ const handles = document.querySelectorAll('.handle');
 const initialView = new URLSearchParams(location.search);
 for (const [property, value] of Object.entries(circlePlacement)) {
   workspace.style.setProperty(`--circle-crop-${property}`, value);
+}
+for (const [property, value] of Object.entries(cardPlacement)) {
+  const name = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+  workspace.style.setProperty(`--card-${name}`, value);
 }
 
 let avatar;
