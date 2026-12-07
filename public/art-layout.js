@@ -219,6 +219,7 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   const surface = device === 'mobile' ? '#ffffff' : '#141619';
   ctx.fillStyle = card ? surface : '#25272b';
   ctx.fillRect(0, 0, width, height);
+  let backgroundTop = 0;
   let backgroundBottom = height;
   if (source) {
     const coverage = useEquipped && opts.equippedIsPreview ? equippedCoverage : 1;
@@ -227,6 +228,7 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
     const artWidth = width / crop.w;
     const artHeight = height / crop.h;
     const artTop = -crop.y * artHeight;
+    backgroundTop = artTop;
     backgroundBottom = artTop + artHeight;
     ctx.save();
     ctx.translate(-crop.x * artWidth, artTop);
@@ -239,7 +241,7 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
     if (card.topFade) {
       const end = width * card.topFade;
       const topFade = ctx.createLinearGradient(0, 0, 0, end);
-      topFade.addColorStop(0, surface);
+      topFade.addColorStop(Math.max(0, backgroundTop / end), surface);
       topFade.addColorStop(.28, surface + 'a3');
       topFade.addColorStop(.47, surface + '70');
       topFade.addColorStop(.71, surface + '3b');
