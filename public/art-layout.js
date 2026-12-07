@@ -18,7 +18,7 @@ export const marketplaceZoom = 1.5;
 export const circlePlacement = { zoom: 1.92, x: .509, y: .585 };
 export const circlePresets = {
   standard: { zoom: 1.92, x: .509, y: .585 },
-  tall: { zoom: 1.80, x: .509, y: .420 },
+  tall: { zoom: 1.94, x: .518, y: .290 },
 };
 
 function clamp(value, min, max) {
@@ -30,9 +30,9 @@ export function circlePlacementFromHeight(level) {
   const standard = circlePresets.standard;
   const tall = circlePresets.tall;
   return {
-    zoom: clamp(standard.zoom - Math.max(0, t) * (standard.zoom - tall.zoom), 1.65, 2.02),
-    x: standard.x,
-    y: clamp(standard.y - t * (standard.y - tall.y), .12, .85),
+    zoom: clamp(standard.zoom + t * (tall.zoom - standard.zoom), 1.75, 2.35),
+    x: clamp(standard.x + t * (tall.x - standard.x), .49, .54),
+    y: clamp(standard.y - t * (standard.y - tall.y), .10, .85),
   };
 }
 
@@ -50,12 +50,8 @@ export function estimateCirclePlacementFromScales(scales, avatarType) {
   const proportion = typeof scales.proportion === 'number' ? scales.proportion : 0;
   const heightDelta = (height - 1) * 1.8 + bodyType * 1.15 + proportion * bodyType * .25;
   if (Math.abs(heightDelta) < .08) return { ...circlePresets.standard, source: 'default' };
-  return {
-    zoom: clamp(circlePresets.standard.zoom - Math.max(0, heightDelta) * .18, 1.72, 2.02),
-    x: circlePresets.standard.x,
-    y: clamp(circlePresets.standard.y - heightDelta * .24, .32, .68),
-    source: 'scales',
-  };
+  const level = clamp((heightDelta / .642) * 100, -20, 135);
+  return { ...circlePlacementFromHeight(level), source: 'scales' };
 }
 
 export function resolveCirclePlacement(avatar, override) {
@@ -200,8 +196,8 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
   }
 
   let best = { score: -1, zoom: circlePlacement.zoom, x: circlePlacement.x, y: circlePlacement.y };
-  for (let zoom = 1.55; zoom <= 2.26; zoom += .07) {
-    for (let y = .15; y <= .86; y += .05) {
+  for (let zoom = 1.55; zoom <= 2.46; zoom += .07) {
+    for (let y = .10; y <= .86; y += .05) {
       for (let x = .47; x <= .555; x += .02) {
         const score = scoreCandidate(zoom, x, y);
         if (score > best.score) best = { score, zoom, x, y };
@@ -211,9 +207,9 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
 
   const coarse = best;
   for (let zoom = coarse.zoom - .08; zoom <= coarse.zoom + .081; zoom += .02) {
-    const z = clamp(zoom, 1.55, 2.25);
+    const z = clamp(zoom, 1.55, 2.45);
     for (let y = coarse.y - .06; y <= coarse.y + .061; y += .015) {
-      const cy = clamp(y, .12, .85);
+      const cy = clamp(y, .08, .85);
       for (let x = coarse.x - .024; x <= coarse.x + .025; x += .008) {
         const cx = clamp(x, .46, .56);
         const score = scoreCandidate(z, cx, cy);
