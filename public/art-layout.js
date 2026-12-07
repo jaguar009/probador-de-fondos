@@ -12,11 +12,8 @@ const fonts = {
 };
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export const equippedCoverage = 2 / 3;
-// Crop measured against Roblox's public circular and full-body thumbnails.
-export const thumbnailPlacement = {
-  circle: { zoom: 1.92, x: .509, y: .585 },
-  card: { zoom: 2.09, x: .5, y: .946 },
-};
+// Crop measured against Roblox's public circular thumbnails.
+export const circlePlacement = { zoom: 1.92, x: .509, y: .585 };
 
 export function equippedPortrait(avatar, showFrame) {
   const renders = avatar?.renders;
@@ -32,7 +29,8 @@ export function fittedCanvas(source, edge = 960) {
 }
 
 export function viewHeight(view, device, width) {
-  if (view === 'circle' || view === 'card') return width;
+  if (view === 'circle') return width;
+  if (view === 'card') return width / (device === 'mobile' ? 1.25 : 1.5);
   return width / (device === 'mobile' ? 4 / 3 : 970 / 300);
 }
 
@@ -40,16 +38,20 @@ export function viewHeight(view, device, width) {
 export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewOffset) {
   const { zoom, x, y } = view === 'profile'
     ? (device === 'mobile' ? { zoom: 1.353, x: .5, y: .78 } : { zoom: 2.5, x: .5, y: .64 })
-    : thumbnailPlacement[view];
-  const fullHeight = Math.max(height * zoom, width / imageRatio);
-  const fullTop = (height - fullHeight) * y;
+    : circlePlacement;
+  const fullHeight = view === 'card'
+    ? Math.max(height, width * 1.704 / imageRatio)
+    : Math.max(height * zoom, width / imageRatio);
+  const fullTop = view === 'card'
+    ? Math.max(height - fullHeight, -fullHeight * .204)
+    : (height - fullHeight) * y;
   const desktopThumbnail = view === 'profile' && device === 'desktop' && desktopPreviewOffset != null;
   // In the desktop banner, keep the central thumbnail at its scale in the original image.
   const artHeight = desktopThumbnail
     ? Math.max(height, fullHeight * coverage)
     : Math.max(height, width / imageRatio, fullHeight * coverage);
   const artWidth = artHeight * imageRatio;
-  const left = (width - artWidth) * x;
+  const left = (width - artWidth) * (view === 'circle' ? x : .5);
   const topOffset = desktopThumbnail ? height * desktopPreviewOffset : 0;
   const top = Math.max(height - artHeight, Math.min(0, fullTop + (fullHeight - artHeight) / 2 + topOffset));
   return {
@@ -101,9 +103,11 @@ function avatarImage(view, avatar, opts) {
   return (opts.showFrame && avatar.renders.framedHeadshot) || avatar.renders.headshot;
 }
 
-function avatarRect(width, height) {
-  const size = Math.min(width, height);
-  return { x: (width - size) / 2, y: (height - size) / 2, size };
+function avatarRect(view, width, height) {
+  const availableHeight = view === 'card' ? height * .86 : height;
+  const size = Math.min(width, availableHeight);
+  const offset = view === 'card' ? height * .08 : 0;
+  return { x: (width - size) / 2, y: height - offset - availableHeight + (availableHeight - size) / 2, size };
 }
 
 export function thumbnailEdgeShear(image) {
@@ -171,12 +175,11 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
     return;
   }
   const useEquipped = Boolean(source && source === opts.equippedSource);
-  const canShowNative = opts.mode === 'equipped' && source === opts.equippedSource
-    && opts.showAvatar && avatar?.id === opts.equippedAvatarId;
-  const native = canShowNative && (view === 'circle' ? equippedPortrait(avatar, opts.showFrame)
-    : view === 'card' && avatar?.renders.officialFullBody);
-  if (native) {
-    ctx.drawImage(native, 0, 0, width, height);
+  const nativeCircle = opts.mode === 'equipped' && source === opts.equippedSource
+    && view === 'circle' && opts.showAvatar
+    && avatar?.id === opts.equippedAvatarId && equippedPortrait(avatar, opts.showFrame);
+  if (nativeCircle) {
+    ctx.drawImage(nativeCircle, 0, 0, width, height);
     ctx.restore();
     return;
   }
@@ -197,8 +200,16 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   }
   const avatarLayer = avatarImage(view, avatar, opts);
   if (avatarLayer) {
-    const box = avatarRect(width, height);
+    const box = avatarRect(view, width, height);
     ctx.drawImage(avatarLayer, box.x, box.y, box.size, box.size);
+  }
+  if (view === 'card') {
+    const fade = ctx.createLinearGradient(0, height * .69, 0, height);
+    fade.addColorStop(0, '#14161900');
+    fade.addColorStop(.42, '#1416193d');
+    fade.addColorStop(1, '#141619');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, height * .69, width, height * .31);
   }
   ctx.restore();
 }
@@ -218,7 +229,7 @@ export function drawSourceMap(canvas, source, avatar, device, silhouette, text) 
     if (view.id === silhouette) {
       const layer = avatarImage(view.id, avatar, { showAvatar: true, showFrame: false });
       if (layer) {
-        const box = avatarRect(width, sceneHeight);
+        const box = avatarRect(view.id, width, sceneHeight);
         const scale = rect.w / width;
         const mask = document.createElement('canvas');
         mask.width = mask.height = Math.max(1, Math.round(box.size * scale));

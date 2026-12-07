@@ -45,7 +45,7 @@ El probador guarda las referencias en el navegador de esta computadora y las aso
 
 El ZIP portátil para Windows x64 incluye Node.js y se inicia con `Iniciar.cmd` después de extraer toda la carpeta.
 
-El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. En **Actual**, la tarjeta cuadrada de cuerpo completo y la miniatura circular muestran las composiciones oficiales de Roblox cuando están disponibles. **Mi archivo** simula sus recortes para que puedas revisar qué zonas quedan visibles antes de subir un fondo. El mapa y la exportación usan los mismos recortes.
+El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. La tarjeta simula un encuadre panorámico del perfil. En **Actual**, el círculo muestra la miniatura oficial de Roblox si está disponible. En **Mi archivo**, puedes revisar el recorte circular antes de subir el fondo. El mapa y la exportación usan los mismos encuadres.
 
 La comprobación del formato y las vistas sirven para preparar el archivo. La validación y moderación definitivas ocurren en Creator Hub. El visor 3D interactivo de Roblox usa otra proyección.
 
