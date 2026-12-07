@@ -23,7 +23,7 @@ export default {
     }
 
     try {
-      const { username, includeOfficial } = readAvatarQuery(url);
+      const { username, includeOfficial, refresh } = readAvatarQuery(url);
       const cacheUrl = new URL(url.pathname, url.origin);
       cacheUrl.search = new URLSearchParams({
         username: username.toLowerCase(),
@@ -31,14 +31,16 @@ export default {
       });
       // Store the body independently of the requesting origin.
       const cache = caches.default;
-      const cached = await cache.match(cacheUrl.href);
-      if (cached) return new Response(cached.body, {
-        headers: { ...headers, 'Content-Type': 'application/json' },
-      });
+      if (!refresh) {
+        const cached = await cache.match(cacheUrl.href);
+        if (cached) return new Response(cached.body, {
+          headers: { ...headers, 'Content-Type': 'application/json' },
+        });
+      }
 
       const { value, cacheable } = await getAvatar(username, includeOfficial);
       if (cacheable) {
-        const entry = Response.json(value, { headers: { 'Cache-Control': 'public, max-age=90' } });
+        const entry = Response.json(value, { headers: { 'Cache-Control': 'public, max-age=20' } });
         ctx.waitUntil(cache.put(cacheUrl.href, entry));
       }
       return Response.json(value, { headers });

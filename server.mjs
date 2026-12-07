@@ -22,16 +22,18 @@ const staticFiles = new Map([
 const responseCache = new Map();
 const activeLookups = new Map();
 const cacheLimit = 100;
-const cacheDuration = 90_000;
+const cacheDuration = 20_000;
 function sendJson(response, status, value) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(value));
 }
 
-async function lookupAvatar(username, includeOfficial) {
+async function lookupAvatar(username, includeOfficial, refresh = false) {
   const key = `${username.toLowerCase()}:${includeOfficial}`;
-  const cached = responseCache.get(key);
-  if (cached?.expiresAt > Date.now()) return cached.value;
+  if (!refresh) {
+    const cached = responseCache.get(key);
+    if (cached?.expiresAt > Date.now()) return cached.value;
+  }
   responseCache.delete(key);
 
   if (activeLookups.has(key)) return activeLookups.get(key);
@@ -80,8 +82,8 @@ const server = createServer(async (request, response) => {
         sendJson(response, 405, { error: 'Esta ruta solo admite consultas GET.', code: 'method_not_allowed' });
         return;
       }
-      const { username, includeOfficial } = readAvatarQuery(url);
-      sendJson(response, 200, await lookupAvatar(username, includeOfficial));
+      const { username, includeOfficial, refresh } = readAvatarQuery(url);
+      sendJson(response, 200, await lookupAvatar(username, includeOfficial, refresh));
       return;
     }
 

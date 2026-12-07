@@ -48,12 +48,12 @@ export function estimateCirclePlacementFromScales(scales, avatarType) {
   const height = typeof scales.height === 'number' ? scales.height : 1;
   const bodyType = typeof scales.bodyType === 'number' ? scales.bodyType : 0;
   const proportion = typeof scales.proportion === 'number' ? scales.proportion : 0;
-  const heightDelta = (height - 1) * 1.4 + bodyType * .65 + proportion * bodyType * .25;
+  const heightDelta = (height - 1) * 1.8 + bodyType * 1.15 + proportion * bodyType * .25;
   if (Math.abs(heightDelta) < .08) return { ...circlePresets.standard, source: 'default' };
   return {
-    zoom: clamp(circlePresets.standard.zoom - Math.max(0, heightDelta) * .14, 1.72, 2.02),
+    zoom: clamp(circlePresets.standard.zoom - Math.max(0, heightDelta) * .18, 1.72, 2.02),
     x: circlePresets.standard.x,
-    y: clamp(circlePresets.standard.y - heightDelta * .20, .34, .68),
+    y: clamp(circlePresets.standard.y - heightDelta * .24, .32, .68),
     source: 'scales',
   };
 }

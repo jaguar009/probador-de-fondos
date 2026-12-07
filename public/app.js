@@ -223,9 +223,14 @@ async function availableImage(url) {
   }
 }
 
-async function fetchAvatar(name, includeOfficial, signal) {
-  const query = new URLSearchParams({ username: name, includeOfficial: includeOfficial ? '1' : '0' });
-  const response = await fetch(new URL(`/api/avatar?${query}`, avatarApiOrigin || location.origin), { signal });
+async function fetchAvatar(name, includeOfficial, signal, { refresh = false } = {}) {
+  const params = { username: name, includeOfficial: includeOfficial ? '1' : '0' };
+  if (refresh) params.refresh = '1';
+  const query = new URLSearchParams(params);
+  const response = await fetch(new URL(`/api/avatar?${query}`, avatarApiOrigin || location.origin), {
+    signal,
+    cache: 'no-store',
+  });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'La búsqueda en Roblox no se completó.');
 
@@ -294,7 +299,7 @@ function reportEquippedBackground() {
   }
 }
 
-async function searchAvatar() {
+async function searchAvatar({ refresh = false } = {}) {
   const requestedUser = username.value.trim().replace(/^@/, '');
   avatarRequest?.abort();
   if (!/^[A-Za-z0-9_]{1,20}$/.test(requestedUser)) {
@@ -312,7 +317,7 @@ async function searchAvatar() {
   feedback(equippedStatus, 'Consultando el fondo equipado…');
 
   try {
-    const result = await fetchAvatar(requestedUser, true, request.signal);
+    const result = await fetchAvatar(requestedUser, true, request.signal, { refresh });
     if (request.signal.aborted) return;
     avatar = result;
     circleOverride = { mode: 'auto', level: 0 };
@@ -571,7 +576,7 @@ const profileReferences = setupProfileReference({
 
 avatarForm.addEventListener('submit', event => {
   event.preventDefault();
-  searchAvatar();
+  searchAvatar({ refresh: true });
 });
 for (const mode of backgroundModes) {
   mode.addEventListener('change', () => {

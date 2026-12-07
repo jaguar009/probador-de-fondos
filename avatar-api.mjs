@@ -206,5 +206,9 @@ export function readAvatarQuery(url) {
   if (!/^[A-Za-z0-9_. -]{1,50}$/.test(username) || !/[A-Za-z0-9]/.test(username)) {
     throw new LookupError(400, 'invalid_username', 'Escribe un @usuario de Roblox válido.');
   }
-  return { username, includeOfficial: url.searchParams.get('includeOfficial') === '1' };
+  return {
+    username,
+    includeOfficial: url.searchParams.get('includeOfficial') === '1',
+    refresh: url.searchParams.get('refresh') === '1',
+  };
 }
