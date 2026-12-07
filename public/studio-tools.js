@@ -168,7 +168,7 @@ export function setupStudio(getState, fetchAvatar) {
     element('y-value').value = `${text.y}%`;
     renderOverlay(state, source, text);
     if (sections[0].open && source) {
-      drawSourceMap(sourceMap, source, state.avatar, state.device, element('guide-avatar').value, text);
+      drawSourceMap(sourceMap, source, state.avatar, state.device, element('guide-avatar').value, text, state.circlePlacement);
       element('editor-views').replaceChildren(...views.map(view => previewTile(view, source, state.avatar, state, text)));
     }
     if (sections[1].open) {
@@ -212,11 +212,12 @@ export function setupStudio(getState, fetchAvatar) {
   for (const section of sections) section.addEventListener('toggle', update);
   element('guide-avatar').addEventListener('change', update);
   element('center-arc').addEventListener('click', () => {
-    const source = artwork(getState());
+    const state = getState();
+    const source = artwork(state);
     const ratio = source ? source.naturalWidth / source.naturalHeight : 16 / 9;
-    const crop = cropWindow('circle', 'desktop', 1, 1, ratio);
+    const crop = cropWindow('circle', 'desktop', 1, 1, ratio, 1, undefined, state.circlePlacement);
     inputs.x.value = Math.round((crop.x + crop.w / 2) * 100);
-    inputs.y.value = Math.round((crop.y + crop.h * .28) * 100);
+    inputs.y.value = Math.round((crop.y + crop.h * .18) * 100);
     inputs.curve.value = 65;
     update();
     inputs.text.focus();

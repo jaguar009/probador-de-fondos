@@ -113,6 +113,25 @@ async function getEquippedBackground(id) {
   return { assetId: asset.id, ...profile, marketplaceThumbnail: marketplace?.url ?? null };
 }
 
+async function getAvatarProfile(id) {
+  const url = new URL(`/v2/avatar/users/${id}/avatar`, 'https://avatar.roblox.com');
+  const data = await robloxJson(url);
+  const avatarType = data?.playerAvatarType === 'R6' || data?.playerAvatarType === 'R15'
+    ? data.playerAvatarType
+    : null;
+  const raw = data?.scales;
+  const scaleKeys = ['height', 'width', 'head', 'depth', 'proportion', 'bodyType'];
+  let scales = null;
+  if (raw && typeof raw === 'object') {
+    const parsed = {};
+    for (const key of scaleKeys) {
+      if (typeof raw[key] === 'number' && Number.isFinite(raw[key])) parsed[key] = raw[key];
+    }
+    if (Object.keys(parsed).length > 0) scales = parsed;
+  }
+  return { avatarType, scales };
+}
+
 export async function getAvatar(username, includeOfficial) {
   const { data } = await robloxJson('https://users.roblox.com/v1/usernames/users', {
     method: 'POST',
@@ -140,7 +159,12 @@ export async function getAvatar(username, includeOfficial) {
   const equippedLookup = includeOfficial
     ? getEquippedBackground(id).catch(() => ({ status: 'unavailable' }))
     : null;
-  const [results, equippedBackground] = await Promise.all([Promise.allSettled(thumbnails), equippedLookup]);
+  const profileLookup = getAvatarProfile(id).catch(() => null);
+  const [results, equippedBackground, avatarProfile] = await Promise.all([
+    Promise.allSettled(thumbnails),
+    equippedLookup,
+    profileLookup,
+  ]);
   const [fullBody, headshot, framedHeadshot, officialFullBody, officialHeadshot, officialHeadshotNoFrame] = results.map(
     result => result.status === 'fulfilled' ? result.value : null,
   );
@@ -158,6 +182,8 @@ export async function getAvatar(username, includeOfficial) {
     id,
     username: name,
     displayName: typeof displayName === 'string' && displayName ? displayName : name,
+    avatarType: avatarProfile?.avatarType ?? null,
+    scales: avatarProfile?.scales ?? null,
     fullBody: fullBody?.url ?? null,
     headshot: headshot?.url ?? null,
     framedHeadshot: framedHeadshot?.url !== headshot?.url ? framedHeadshot?.url ?? null : null,

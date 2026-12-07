@@ -1,7 +1,18 @@
 import { avatarApiOrigin } from './api-config.js';
 import { inspectBackground, matchesBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
-import { cardPlacement, circlePlacement, equippedCoverage, equippedPortrait, marketplaceZoom, mobileProfileHeight, thumbnailEdgeShear } from './art-layout.js';
+import {
+  calibrateCirclePlacement,
+  cardPlacement,
+  circlePlacement,
+  equippedCoverage,
+  equippedPortrait,
+  heightLevelFromCirclePlacement,
+  marketplaceZoom,
+  mobileProfileHeight,
+  resolveCirclePlacement,
+  thumbnailEdgeShear,
+} from './art-layout.js';
 import { accessProfileOriginal, setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
@@ -45,6 +56,9 @@ const backdrops = document.querySelectorAll('.art');
 const bodies = document.querySelectorAll('.avatar-body');
 const portraits = document.querySelectorAll('.avatar-portrait');
 const circularSource = document.querySelector('#circular-source');
+const circleFraming = document.querySelector('#circle-framing');
+const circleModeButtons = document.querySelectorAll('[data-circle-mode]');
+const circleHeightInput = document.querySelector('#circle-height');
 const marketplaceSource = document.querySelector('#marketplace-source');
 const marketplaceLink = document.querySelector('#marketplace-link');
 const marketplaceNative = document.querySelector('#marketplace-native');
@@ -72,6 +86,8 @@ let equippedSelection = 0;
 let profileReference;
 let fileSelection = 0;
 let backgroundMode = initialView.get('fondo') === 'actual' ? 'equipped' : 'file';
+let circleOverride = { mode: 'auto', level: 0 };
+let activeCirclePlacement = { ...circlePlacement, source: 'default' };
 
 function feedback(element, message, tone = '') {
   element.textContent = message;
@@ -86,11 +102,56 @@ function updateImages(images, url) {
   }
 }
 
+function updateAvatarCircleCalibration() {
+  if (!avatar) return;
+  const original = matchingOriginal();
+  const refImage = original?.image || avatar.equippedBackground?.image || null;
+  if (avatar.calibrationRef === refImage) return;
+  avatar.calibrationRef = refImage;
+
+  const official = avatar.renders?.officialHeadshotNoFrame || avatar.renders?.officialHeadshot;
+  const hasFrame = !avatar.renders?.officialHeadshotNoFrame && Boolean(avatar.renders?.officialHeadshot);
+  const coverage = original ? 1 : (avatar.equippedBackgroundVariant === 'preview' ? equippedCoverage : 1);
+  avatar.calibratedCircle = official && avatar.renders?.headshot && refImage
+    ? calibrateCirclePlacement(official, avatar.renders.headshot, refImage, coverage, hasFrame)
+    : null;
+}
+
+function applyCirclePlacement() {
+  updateAvatarCircleCalibration();
+  activeCirclePlacement = resolveCirclePlacement(avatar, circleOverride);
+  workspace.style.setProperty('--circle-crop-zoom', activeCirclePlacement.zoom);
+  workspace.style.setProperty('--circle-crop-x', activeCirclePlacement.x);
+  workspace.style.setProperty('--circle-crop-y', activeCirclePlacement.y);
+  for (const button of circleModeButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.circleMode === circleOverride.mode));
+  }
+  if (circleOverride.mode !== 'manual') {
+    circleHeightInput.value = String(heightLevelFromCirclePlacement(activeCirclePlacement));
+  }
+}
+
 function renderPortraits() {
+  applyCirclePlacement();
   const framedPortrait = showFrame.checked ? avatar?.framedHeadshot : null;
   const native = backgroundMode === 'equipped' && showAvatar.checked && equippedPortrait(avatar, showFrame.checked);
   updateImages(portraits, native?.src || framedPortrait || avatar?.headshot);
-  circularSource.textContent = native ? 'Miniatura oficial de Roblox.' : 'Simulación del recorte de Roblox.';
+  circleFraming.hidden = Boolean(native) || backgroundMode === 'none';
+  if (native) {
+    circularSource.textContent = 'Miniatura oficial de Roblox.';
+  } else if (activeCirclePlacement.source === 'calibrated') {
+    circularSource.textContent = 'Simulación calibrada con tu avatar de Roblox.';
+  } else if (activeCirclePlacement.source === 'scales') {
+    circularSource.textContent = 'Simulación ajustada a la escala del avatar.';
+  } else if (activeCirclePlacement.source === 'preset') {
+    circularSource.textContent = circleOverride.mode === 'tall'
+      ? 'Simulación ajustada para avatar alto.'
+      : 'Simulación de recorte estándar.';
+  } else if (activeCirclePlacement.source === 'manual') {
+    circularSource.textContent = 'Simulación con encuadre vertical manual.';
+  } else {
+    circularSource.textContent = 'Simulación del recorte de Roblox.';
+  }
   for (const portrait of portraits) {
     portrait.parentElement.toggleAttribute('data-native-background', Boolean(native));
   }
@@ -254,6 +315,7 @@ async function searchAvatar() {
     const result = await fetchAvatar(requestedUser, true, request.signal);
     if (request.signal.aborted) return;
     avatar = result;
+    circleOverride = { mode: 'auto', level: 0 };
     profileReferences.setKey(equippedKey());
     restoreOriginal();
     username.value = avatar.username;
@@ -486,6 +548,7 @@ const studio = setupStudio(() => {
     desktopPreviewOffset: previewY.valueAsNumber / 100,
     previewShear: avatar?.previewShear,
     equippedAvatarId: avatar?.id,
+    circlePlacement: activeCirclePlacement,
     profileReference: activeProfileReference()?.image,
     showAvatar: showAvatar.checked,
     showFrame: showFrame.checked,
@@ -524,6 +587,19 @@ showGuides.addEventListener('change', () => {
 });
 previewY.addEventListener('input', () => {
   workspace.style.setProperty('--preview-offset', previewY.valueAsNumber / 100);
+  studio.update();
+});
+for (const button of circleModeButtons) {
+  button.addEventListener('click', () => {
+    const mode = button.dataset.circleMode;
+    circleOverride = { mode, level: mode === 'tall' ? 100 : 0 };
+    renderPortraits();
+    studio.update();
+  });
+}
+circleHeightInput.addEventListener('input', () => {
+  circleOverride = { mode: 'manual', level: circleHeightInput.valueAsNumber };
+  renderPortraits();
   studio.update();
 });
 desktop.addEventListener('click', () => setDevice('desktop'));

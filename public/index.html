@@ -171,6 +171,21 @@
               <span>105 px</span>
             </div>
           </div>
+          <div class="circle-framing" id="circle-framing">
+            <div class="circle-framing-head">
+              <span>Encuadre por altura</span>
+              <div class="segmented circle-presets" role="group" aria-label="Altura del avatar en la miniatura circular">
+                <button type="button" data-circle-mode="auto" aria-pressed="true">Auto</button>
+                <button type="button" data-circle-mode="standard" aria-pressed="false">Estándar</button>
+                <button type="button" data-circle-mode="tall" aria-pressed="false">Alto</button>
+              </div>
+            </div>
+            <label class="circle-height-control" for="circle-height">
+              <span>Bajo</span>
+              <input id="circle-height" type="range" min="-20" max="140" step="1" value="0" aria-label="Ajuste fino de altura en la miniatura circular">
+              <span>Muy alto</span>
+            </label>
+          </div>
         </section>
 
         <section class="panel preview-panel marketplace" id="tienda" aria-labelledby="marketplace-heading">

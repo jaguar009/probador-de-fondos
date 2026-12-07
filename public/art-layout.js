@@ -14,8 +14,223 @@ const fonts = {
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export const equippedCoverage = 2 / 3;
 export const marketplaceZoom = 1.5;
-// Crop measured against Roblox's public circular thumbnails.
+// Crop measured against Roblox's public circular thumbnails (standard/short vs tall avatars).
 export const circlePlacement = { zoom: 1.92, x: .509, y: .585 };
+export const circlePresets = {
+  standard: { zoom: 1.92, x: .509, y: .585 },
+  tall: { zoom: 1.80, x: .509, y: .420 },
+};
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function circlePlacementFromHeight(level) {
+  const t = clamp(Number(level) || 0, -20, 140) / 100;
+  const standard = circlePresets.standard;
+  const tall = circlePresets.tall;
+  return {
+    zoom: clamp(standard.zoom - Math.max(0, t) * (standard.zoom - tall.zoom), 1.65, 2.02),
+    x: standard.x,
+    y: clamp(standard.y - t * (standard.y - tall.y), .12, .85),
+  };
+}
+
+export function heightLevelFromCirclePlacement(placement = circlePlacement) {
+  const standard = circlePresets.standard;
+  const tall = circlePresets.tall;
+  const t = (standard.y - placement.y) / (standard.y - tall.y);
+  return Math.round(clamp(t * 100, -20, 140));
+}
+
+export function estimateCirclePlacementFromScales(scales, avatarType) {
+  if (!scales || avatarType === 'R6') return { ...circlePresets.standard, source: 'default' };
+  const height = typeof scales.height === 'number' ? scales.height : 1;
+  const bodyType = typeof scales.bodyType === 'number' ? scales.bodyType : 0;
+  const proportion = typeof scales.proportion === 'number' ? scales.proportion : 0;
+  const heightDelta = (height - 1) * 1.4 + bodyType * .65 + proportion * bodyType * .25;
+  if (Math.abs(heightDelta) < .08) return { ...circlePresets.standard, source: 'default' };
+  return {
+    zoom: clamp(circlePresets.standard.zoom - Math.max(0, heightDelta) * .14, 1.72, 2.02),
+    x: circlePresets.standard.x,
+    y: clamp(circlePresets.standard.y - heightDelta * .20, .34, .68),
+    source: 'scales',
+  };
+}
+
+export function resolveCirclePlacement(avatar, override) {
+  if (override?.mode === 'standard') return { ...circlePresets.standard, source: 'preset' };
+  if (override?.mode === 'tall') return { ...circlePresets.tall, source: 'preset' };
+  if (override?.mode === 'manual' && typeof override.level === 'number') {
+    return { ...circlePlacementFromHeight(override.level), source: 'manual' };
+  }
+  if (avatar?.calibratedCircle) return { ...avatar.calibratedCircle, source: 'calibrated' };
+  return estimateCirclePlacementFromScales(avatar?.scales, avatar?.avatarType);
+}
+
+// Estimate the actual 3D Roblox circular camera crop for this avatar by matching
+// background-only pixels in its official headshot against its equipped background.
+export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, coverage = 1, hasFrame = false) {
+  if (!headshotBg || !headshotMask || !referenceBg) return null;
+  if (!headshotBg.naturalWidth || !headshotMask.naturalWidth || !referenceBg.naturalWidth) return null;
+
+  const hsSize = 96;
+  const refW = 240;
+  const refRatio = referenceBg.naturalWidth / referenceBg.naturalHeight;
+  const refH = Math.max(1, Math.round(refW / refRatio));
+
+  let hsPixels;
+  let maskPixels;
+  let refPixels;
+  try {
+    const hsCanvas = document.createElement('canvas');
+    hsCanvas.width = hsCanvas.height = hsSize;
+    const hsCtx = hsCanvas.getContext('2d', { willReadFrequently: true });
+    hsCtx.drawImage(headshotBg, 0, 0, hsSize, hsSize);
+    hsPixels = hsCtx.getImageData(0, 0, hsSize, hsSize).data;
+
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = maskCanvas.height = hsSize;
+    const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+    maskCtx.drawImage(headshotMask, 0, 0, hsSize, hsSize);
+    maskPixels = maskCtx.getImageData(0, 0, hsSize, hsSize).data;
+
+    const refCanvas = document.createElement('canvas');
+    refCanvas.width = refW;
+    refCanvas.height = refH;
+    const refCtx = refCanvas.getContext('2d', { willReadFrequently: true });
+    refCtx.drawImage(referenceBg, 0, 0, refW, refH);
+    refPixels = refCtx.getImageData(0, 0, refW, refH).data;
+  } catch {
+    return null;
+  }
+
+  const maxRadius = hasFrame ? .80 : .90;
+  const half = (hsSize - 1) / 2;
+  const sampleX = [];
+  const sampleY = [];
+  const sampleLuma = [];
+  let sum = 0;
+
+  for (let py = 1; py < hsSize - 1; py += 2) {
+    const dy = (py - half) / half;
+    for (let px = 1; px < hsSize - 1; px += 2) {
+      const dx = (px - half) / half;
+      if (dx * dx + dy * dy > maxRadius * maxRadius) continue;
+      const idx = (py * hsSize + px) * 4;
+      if (maskPixels[idx + 3] >= 12) continue;
+      const luma = .299 * hsPixels[idx] + .587 * hsPixels[idx + 1] + .114 * hsPixels[idx + 2];
+      sampleX.push((px + .5) / hsSize);
+      sampleY.push((py + .5) / hsSize);
+      sampleLuma.push(luma);
+      sum += luma;
+    }
+  }
+
+  const count = sampleLuma.length;
+  if (count < 120) return null;
+
+  const mean = sum / count;
+  let variance = 0;
+  for (let i = 0; i < count; i++) {
+    const d = sampleLuma[i] - mean;
+    variance += d * d;
+  }
+  const std = Math.sqrt(variance / count);
+  if (std < 4.5) return null;
+
+  const normHs = new Float32Array(count);
+  for (let i = 0; i < count; i++) normHs[i] = (sampleLuma[i] - mean) / std;
+
+  const refLuma = new Float32Array(refW * refH);
+  for (let i = 0, p = 0; i < refLuma.length; i++, p += 4) {
+    refLuma[i] = .299 * refPixels[p] + .587 * refPixels[p + 1] + .114 * refPixels[p + 2];
+  }
+
+  const fullRatio = coverage < 1 ? 16 / 9 : refRatio;
+  const sxArr = Float32Array.from(sampleX);
+  const syArr = Float32Array.from(sampleY);
+  const refSamples = new Float32Array(count);
+  const validMask = new Uint8Array(count);
+
+  function scoreCandidate(zoom, x, y) {
+    const fullHeight = Math.max(zoom, 1 / fullRatio);
+    const fullWidth = fullHeight * fullRatio;
+    const fullLeft = (1 - fullWidth) * x;
+    const fullTop = (1 - fullHeight) * y;
+    const sourceHeight = fullHeight * coverage;
+    const sourceWidth = sourceHeight * refRatio;
+    const sourceLeft = fullLeft + (fullWidth - sourceWidth) / 2;
+    const sourceTop = fullTop + (fullHeight - sourceHeight) / 2;
+
+    let valid = 0;
+    let rSum = 0;
+    let hSum = 0;
+    for (let i = 0; i < count; i++) {
+      const rx = Math.round(((sxArr[i] - sourceLeft) / sourceWidth) * (refW - 1));
+      const ry = Math.round(((syArr[i] - sourceTop) / sourceHeight) * (refH - 1));
+      if (rx < 0 || rx >= refW || ry < 0 || ry >= refH) {
+        validMask[i] = 0;
+        continue;
+      }
+      const v = refLuma[ry * refW + rx];
+      validMask[i] = 1;
+      refSamples[i] = v;
+      rSum += v;
+      hSum += normHs[i];
+      valid++;
+    }
+    if (valid < count * .72) return -1;
+
+    const rMean = rSum / valid;
+    const hMean = hSum / valid;
+    let cov = 0;
+    let rVar = 0;
+    let hVar = 0;
+    for (let i = 0; i < count; i++) {
+      if (!validMask[i]) continue;
+      const dr = refSamples[i] - rMean;
+      const dh = normHs[i] - hMean;
+      cov += dr * dh;
+      rVar += dr * dr;
+      hVar += dh * dh;
+    }
+    const denom = Math.sqrt(rVar * hVar);
+    return denom > 1e-5 ? cov / denom : -1;
+  }
+
+  let best = { score: -1, zoom: circlePlacement.zoom, x: circlePlacement.x, y: circlePlacement.y };
+  for (let zoom = 1.55; zoom <= 2.26; zoom += .07) {
+    for (let y = .15; y <= .86; y += .05) {
+      for (let x = .47; x <= .555; x += .02) {
+        const score = scoreCandidate(zoom, x, y);
+        if (score > best.score) best = { score, zoom, x, y };
+      }
+    }
+  }
+
+  const coarse = best;
+  for (let zoom = coarse.zoom - .08; zoom <= coarse.zoom + .081; zoom += .02) {
+    const z = clamp(zoom, 1.55, 2.25);
+    for (let y = coarse.y - .06; y <= coarse.y + .061; y += .015) {
+      const cy = clamp(y, .12, .85);
+      for (let x = coarse.x - .024; x <= coarse.x + .025; x += .008) {
+        const cx = clamp(x, .46, .56);
+        const score = scoreCandidate(z, cx, cy);
+        if (score > best.score) best = { score, zoom: z, x: cx, y: cy };
+      }
+    }
+  }
+
+  if (best.score < .45) return null;
+  return {
+    zoom: Math.round(best.zoom * 1000) / 1000,
+    x: Math.round(best.x * 1000) / 1000,
+    y: Math.round(best.y * 1000) / 1000,
+    score: Math.round(best.score * 1000) / 1000,
+    source: 'calibrated',
+  };
+}
 // Measured against the mobile profile banner and the full-screen profile card.
 export const mobileProfileHeight = 576 / 680;
 export const cardPlacement = {
@@ -61,11 +276,11 @@ export function viewHeight(view, device, width) {
 }
 
 // Match the image placement in styles.css.
-export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewOffset) {
+export function cropWindow(view, device, width, height, imageRatio, coverage = 1, desktopPreviewOffset, circleOverride) {
   const marketplace = view === 'marketplace';
   const { zoom, x, y } = view === 'profile'
     ? { zoom: 2.5, x: .5, y: .64 }
-    : marketplace ? { zoom: coverage < 1 ? 1 : marketplaceZoom, x: .5, y: .5 } : circlePlacement;
+    : marketplace ? { zoom: coverage < 1 ? 1 : marketplaceZoom, x: .5, y: .5 } : (circleOverride || circlePlacement);
   const card = view === 'card' ? cardPlacement[device] : null;
   // The public JPEG is a crop of a 16:9 image and may have a different aspect ratio.
   const fullRatio = card && coverage < 1 ? 16 / 9 : imageRatio;
@@ -224,7 +439,12 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   if (source) {
     const coverage = useEquipped && opts.equippedIsPreview ? equippedCoverage : 1;
     const desktopPreviewOffset = useEquipped && opts.equippedIsPreview ? opts.desktopPreviewOffset : undefined;
-    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewOffset);
+    const circleForAvatar = view === 'circle'
+      ? (avatar?.id === opts.equippedAvatarId && opts.circlePlacement
+        ? opts.circlePlacement
+        : resolveCirclePlacement(avatar))
+      : undefined;
+    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewOffset, circleForAvatar);
     const artWidth = width / crop.w;
     const artHeight = height / crop.h;
     const artTop = -crop.y * artHeight;
@@ -276,7 +496,7 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   ctx.restore();
 }
 
-export function drawSourceMap(canvas, source, avatar, device, silhouette, text) {
+export function drawSourceMap(canvas, source, avatar, device, silhouette, text, circleOverride) {
   const { width, height } = fittedCanvas(source);
   canvas.width = width;
   canvas.height = height;
@@ -286,7 +506,7 @@ export function drawSourceMap(canvas, source, avatar, device, silhouette, text) 
 
   for (const view of views) {
     const sceneHeight = viewHeight(view.id, device, width);
-    const crop = cropWindow(view.id, device, width, sceneHeight, width / height);
+    const crop = cropWindow(view.id, device, width, sceneHeight, width / height, 1, undefined, view.id === 'circle' ? circleOverride : undefined);
     const rect = { x: crop.x * width, y: crop.y * height, w: crop.w * width, h: crop.h * height };
     if (view.id === silhouette) {
       const layer = avatarImage(view.id, avatar, { showAvatar: true, showFrame: false });
