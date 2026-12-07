@@ -80,6 +80,7 @@ setCardPlacement(workspace.dataset.device);
 
 let avatar;
 let avatarRequest;
+let avatarRetryTimer;
 let currentBackground;
 let equippedOriginal;
 let equippedSelection = 0;
@@ -299,8 +300,10 @@ function reportEquippedBackground() {
   }
 }
 
-async function searchAvatar({ refresh = false } = {}) {
+async function searchAvatar({ refresh = false, retryCount = 0 } = {}) {
   const requestedUser = username.value.trim().replace(/^@/, '');
+  clearTimeout(avatarRetryTimer);
+  avatarRetryTimer = undefined;
   avatarRequest?.abort();
   if (!/^[A-Za-z0-9_]{1,20}$/.test(requestedUser)) {
     avatarRequest = undefined;
@@ -313,21 +316,30 @@ async function searchAvatar({ refresh = false } = {}) {
   const request = new AbortController();
   avatarRequest = request;
   avatarForm.setAttribute('aria-busy', 'true');
-  feedback(avatarStatus, `Buscando @${requestedUser}…`);
-  feedback(equippedStatus, 'Consultando el fondo equipado…');
+  if (retryCount === 0) {
+    feedback(avatarStatus, `Buscando @${requestedUser}…`);
+    feedback(equippedStatus, 'Consultando el fondo equipado…');
+  }
 
   try {
     const result = await fetchAvatar(requestedUser, true, request.signal, { refresh });
     if (request.signal.aborted) return;
     avatar = result;
-    circleOverride = { mode: 'auto', level: 0 };
+    if (retryCount === 0) circleOverride = { mode: 'auto', level: 0 };
     profileReferences.setKey(equippedKey());
     restoreOriginal();
     username.value = avatar.username;
     renderAvatar();
     renderBackdrop();
-    if (!avatar.fullBody || !avatar.headshot) {
-      feedback(avatarStatus, `@${avatar.username} cargado. Roblox devolvió solo parte de las imágenes.`, 'warning');
+    const partial = !avatar.fullBody || !avatar.headshot
+      || (avatar.officialHeadshot && !avatar.officialHeadshotNoFrame);
+    if (partial) {
+      if (retryCount < 2) {
+        feedback(avatarStatus, `@${avatar.username} cargado parcialmente. Reintentando en unos segundos…`, 'warning');
+        avatarRetryTimer = setTimeout(() => searchAvatar({ refresh: true, retryCount: retryCount + 1 }), 4000);
+      } else {
+        feedback(avatarStatus, `@${avatar.username} cargado. Roblox devolvió solo parte de las imágenes.`, 'warning');
+      }
     } else {
       feedback(avatarStatus, `@${avatar.username} cargado.`, 'success');
     }

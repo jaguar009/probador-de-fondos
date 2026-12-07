@@ -101,7 +101,7 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
     return null;
   }
 
-  const maxRadius = hasFrame ? .80 : .90;
+  const maxRadius = hasFrame ? .85 : .90;
   const half = (hsSize - 1) / 2;
   const sampleX = [];
   const sampleY = [];
@@ -135,8 +135,7 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
   const std = Math.sqrt(variance / count);
   if (std < 4.5) return null;
 
-  const normHs = new Float32Array(count);
-  for (let i = 0; i < count; i++) normHs[i] = (sampleLuma[i] - mean) / std;
+  const hsLuma = Float32Array.from(sampleLuma);
 
   const refLuma = new Float32Array(refW * refH);
   for (let i = 0, p = 0; i < refLuma.length; i++, p += 4) {
@@ -149,7 +148,7 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
   const refSamples = new Float32Array(count);
   const validMask = new Uint8Array(count);
 
-  function scoreCandidate(zoom, x, y) {
+  function evaluateCandidate(zoom, x, y) {
     const fullHeight = Math.max(zoom, 1 / fullRatio);
     const fullWidth = fullHeight * fullRatio;
     const fullLeft = (1 - fullWidth) * x;
@@ -162,6 +161,7 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
     let valid = 0;
     let rSum = 0;
     let hSum = 0;
+    let absDiff = 0;
     for (let i = 0; i < count; i++) {
       const rx = Math.round(((sxArr[i] - sourceLeft) / sourceWidth) * (refW - 1));
       const ry = Math.round(((syArr[i] - sourceTop) / sourceHeight) * (refH - 1));
@@ -169,14 +169,16 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
         validMask[i] = 0;
         continue;
       }
-      const v = refLuma[ry * refW + rx];
+      const rv = refLuma[ry * refW + rx];
+      const hv = hsLuma[i];
       validMask[i] = 1;
-      refSamples[i] = v;
-      rSum += v;
-      hSum += normHs[i];
+      refSamples[i] = rv;
+      rSum += rv;
+      hSum += hv;
+      absDiff += Math.abs(rv - hv);
       valid++;
     }
-    if (valid < count * .72) return -1;
+    if (valid < count * .72) return { score: -Infinity, corr: -1 };
 
     const rMean = rSum / valid;
     const hMean = hSum / valid;
@@ -186,44 +188,47 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
     for (let i = 0; i < count; i++) {
       if (!validMask[i]) continue;
       const dr = refSamples[i] - rMean;
-      const dh = normHs[i] - hMean;
+      const dh = hsLuma[i] - hMean;
       cov += dr * dh;
       rVar += dr * dr;
       hVar += dh * dh;
     }
     const denom = Math.sqrt(rVar * hVar);
-    return denom > 1e-5 ? cov / denom : -1;
+    if (denom <= 1e-5) return { score: -Infinity, corr: -1 };
+    const corr = cov / denom;
+    const mae = absDiff / valid;
+    return { score: corr - .012 * mae, corr };
   }
 
-  let best = { score: -1, zoom: circlePlacement.zoom, x: circlePlacement.x, y: circlePlacement.y };
-  for (let zoom = 1.55; zoom <= 2.46; zoom += .07) {
+  let best = { score: -Infinity, corr: -1, zoom: circlePlacement.zoom, x: circlePlacement.x, y: circlePlacement.y };
+  for (let zoom = 1.84; zoom <= 2.46; zoom += .06) {
     for (let y = .10; y <= .86; y += .05) {
       for (let x = .47; x <= .555; x += .02) {
-        const score = scoreCandidate(zoom, x, y);
-        if (score > best.score) best = { score, zoom, x, y };
+        const res = evaluateCandidate(zoom, x, y);
+        if (res.score > best.score) best = { score: res.score, corr: res.corr, zoom, x, y };
       }
     }
   }
 
   const coarse = best;
-  for (let zoom = coarse.zoom - .08; zoom <= coarse.zoom + .081; zoom += .02) {
-    const z = clamp(zoom, 1.55, 2.45);
-    for (let y = coarse.y - .06; y <= coarse.y + .061; y += .015) {
+  for (let zoom = coarse.zoom - .06; zoom <= coarse.zoom + .061; zoom += .02) {
+    const z = clamp(zoom, 1.84, 2.45);
+    for (let y = coarse.y - .05; y <= coarse.y + .051; y += .015) {
       const cy = clamp(y, .08, .85);
       for (let x = coarse.x - .024; x <= coarse.x + .025; x += .008) {
         const cx = clamp(x, .46, .56);
-        const score = scoreCandidate(z, cx, cy);
-        if (score > best.score) best = { score, zoom: z, x: cx, y: cy };
+        const res = evaluateCandidate(z, cx, cy);
+        if (res.score > best.score) best = { score: res.score, corr: res.corr, zoom: z, x: cx, y: cy };
       }
     }
   }
 
-  if (best.score < .45) return null;
+  if (best.corr < .48) return null;
   return {
     zoom: Math.round(best.zoom * 1000) / 1000,
     x: Math.round(best.x * 1000) / 1000,
     y: Math.round(best.y * 1000) / 1000,
-    score: Math.round(best.score * 1000) / 1000,
+    score: Math.round(best.corr * 1000) / 1000,
     source: 'calibrated',
   };
 }
