@@ -1,7 +1,7 @@
 import { avatarApiOrigin } from './api-config.js';
 import { inspectBackground, matchesBackground } from './image-file.js';
 import { setupStudio } from './studio-tools.js';
-import { cardPlacement, circlePlacement, equippedCoverage, equippedPortrait, marketplaceZoom, thumbnailEdgeShear } from './art-layout.js';
+import { cardPlacement, circlePlacement, equippedCoverage, equippedPortrait, marketplaceZoom, mobileProfileHeight, thumbnailEdgeShear } from './art-layout.js';
 import { accessProfileOriginal, setupProfileReference } from './profile-reference.js';
 
 const exampleBackground = new URL('./demo-background.jpg', import.meta.url).href;
@@ -52,13 +52,17 @@ const names = document.querySelectorAll('.display-name');
 const handles = document.querySelectorAll('.handle');
 const initialView = new URLSearchParams(location.search);
 workspace.style.setProperty('--marketplace-zoom', marketplaceZoom);
+workspace.style.setProperty('--profile-mobile-height', mobileProfileHeight);
 for (const [property, value] of Object.entries(circlePlacement)) {
   workspace.style.setProperty(`--circle-crop-${property}`, value);
 }
-for (const [property, value] of Object.entries(cardPlacement)) {
-  const name = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
-  workspace.style.setProperty(`--card-${name}`, value);
+function setCardPlacement(device) {
+  for (const [property, value] of Object.entries(cardPlacement[device])) {
+    const name = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+    workspace.style.setProperty(`--card-${name}`, value);
+  }
 }
+setCardPlacement(workspace.dataset.device);
 
 let avatar;
 let avatarRequest;
@@ -463,6 +467,7 @@ function resetBackdrop() {
 
 function setDevice(device) {
   workspace.dataset.device = device;
+  setCardPlacement(device);
   desktop.setAttribute('aria-pressed', String(device === 'desktop'));
   mobile.setAttribute('aria-pressed', String(device === 'mobile'));
   renderProfileReference();
