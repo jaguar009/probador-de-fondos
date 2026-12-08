@@ -15,10 +15,10 @@ const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export const equippedCoverage = 2 / 3;
 export const marketplaceZoom = 1.5;
 // Crop measured against Roblox's public circular thumbnails (standard/short vs tall avatars).
-export const circlePlacement = { zoom: 1.92, x: .509, y: .585 };
+export const circlePlacement = { zoom: 2.28, x: .510, y: .545 };
 export const circlePresets = {
-  standard: { zoom: 1.92, x: .509, y: .585 },
-  tall: { zoom: 1.94, x: .518, y: .290 },
+  standard: { zoom: 2.28, x: .510, y: .545 },
+  tall: { zoom: 2.12, x: .513, y: .325 },
 };
 
 function clamp(value, min, max) {
@@ -26,13 +26,13 @@ function clamp(value, min, max) {
 }
 
 export function circlePlacementFromHeight(level) {
-  const t = clamp(Number(level) || 0, -20, 140) / 100;
+  const t = clamp(Number(level) || 0, -20, 120) / 100;
   const standard = circlePresets.standard;
   const tall = circlePresets.tall;
   return {
-    zoom: clamp(standard.zoom + t * (tall.zoom - standard.zoom), 1.75, 2.35),
+    zoom: clamp(standard.zoom + t * (tall.zoom - standard.zoom), 1.92, 2.38),
     x: clamp(standard.x + t * (tall.x - standard.x), .49, .54),
-    y: clamp(standard.y - t * (standard.y - tall.y), .10, .85),
+    y: clamp(standard.y - t * (standard.y - tall.y), .24, .68),
   };
 }
 
@@ -40,17 +40,21 @@ export function heightLevelFromCirclePlacement(placement = circlePlacement) {
   const standard = circlePresets.standard;
   const tall = circlePresets.tall;
   const t = (standard.y - placement.y) / (standard.y - tall.y);
-  return Math.round(clamp(t * 100, -20, 140));
+  return Math.round(clamp(t * 100, -20, 120));
 }
 
-export function estimateCirclePlacementFromScales(scales, avatarType) {
+export function estimateCirclePlacementFromScales(scales, avatarType, bodyParts = null) {
   if (!scales || avatarType === 'R6') return { ...circlePresets.standard, source: 'default' };
   const height = typeof scales.height === 'number' ? scales.height : 1;
-  const bodyType = typeof scales.bodyType === 'number' ? scales.bodyType : 0;
-  const proportion = typeof scales.proportion === 'number' ? scales.proportion : 0;
-  const heightDelta = (height - 1) * 1.8 + bodyType * 1.15 + proportion * bodyType * .25;
-  if (Math.abs(heightDelta) < .08) return { ...circlePresets.standard, source: 'default' };
-  const level = clamp((heightDelta / .642) * 100, -20, 135);
+  const bodyType = clamp(typeof scales.bodyType === 'number' ? scales.bodyType : 0, 0, 1);
+  const proportion = clamp(typeof scales.proportion === 'number' ? scales.proportion : 0, 0, 1);
+  const fullCustomLegs = Boolean(bodyParts?.customLeftLeg && bodyParts?.customRightLeg && !bodyParts?.korbloxLeg);
+  // BodyTypeScale transitions sublinearly between Classic R15 and Rthro, while full custom slender legs add full tall-rig height.
+  const bodyCurve = (bodyType * 1.42) / (bodyType + .42);
+  const legFactor = fullCustomLegs ? 1.05 : .62;
+  const rawDelta = (height - 1) * 1.7 + bodyCurve * legFactor + proportion * bodyType * .06;
+  if (Math.abs(rawDelta) < .05 && bodyType < .05) return { ...circlePresets.standard, source: 'default' };
+  const level = clamp(rawDelta * 100, -20, 110);
   return { ...circlePlacementFromHeight(level), source: 'scales' };
 }
 
@@ -61,7 +65,7 @@ export function resolveCirclePlacement(avatar, override) {
     return { ...circlePlacementFromHeight(override.level), source: 'manual' };
   }
   if (avatar?.calibratedCircle) return { ...avatar.calibratedCircle, source: 'calibrated' };
-  return estimateCirclePlacementFromScales(avatar?.scales, avatar?.avatarType);
+  return estimateCirclePlacementFromScales(avatar?.scales, avatar?.avatarType, avatar?.bodyParts);
 }
 
 // Estimate the actual 3D Roblox circular camera crop for this avatar by matching
@@ -71,7 +75,7 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
   if (!headshotBg.naturalWidth || !headshotMask.naturalWidth || !referenceBg.naturalWidth) return null;
 
   const hsSize = 96;
-  const refW = 240;
+  const refW = 280;
   const refRatio = referenceBg.naturalWidth / referenceBg.naturalHeight;
   const refH = Math.max(1, Math.round(refW / refRatio));
 
@@ -101,20 +105,20 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
     return null;
   }
 
-  const maxRadius = hasFrame ? .85 : .90;
+  const maxRadius = hasFrame ? .85 : .92;
   const half = (hsSize - 1) / 2;
   const sampleX = [];
   const sampleY = [];
   const sampleLuma = [];
   let sum = 0;
 
-  for (let py = 1; py < hsSize - 1; py += 2) {
+  for (let py = 1; py < hsSize - 1; py++) {
     const dy = (py - half) / half;
-    for (let px = 1; px < hsSize - 1; px += 2) {
+    for (let px = 1; px < hsSize - 1; px++) {
       const dx = (px - half) / half;
       if (dx * dx + dy * dy > maxRadius * maxRadius) continue;
       const idx = (py * hsSize + px) * 4;
-      if (maskPixels[idx + 3] >= 12) continue;
+      if (maskPixels[idx + 3] >= 10 || hsPixels[idx + 3] < 230) continue;
       const luma = .299 * hsPixels[idx] + .587 * hsPixels[idx + 1] + .114 * hsPixels[idx + 2];
       sampleX.push((px + .5) / hsSize);
       sampleY.push((py + .5) / hsSize);
@@ -163,13 +167,21 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
     let hSum = 0;
     let absDiff = 0;
     for (let i = 0; i < count; i++) {
-      const rx = Math.round(((sxArr[i] - sourceLeft) / sourceWidth) * (refW - 1));
-      const ry = Math.round(((syArr[i] - sourceTop) / sourceHeight) * (refH - 1));
-      if (rx < 0 || rx >= refW || ry < 0 || ry >= refH) {
+      const fx = ((sxArr[i] - sourceLeft) / sourceWidth) * (refW - 1);
+      const fy = ((syArr[i] - sourceTop) / sourceHeight) * (refH - 1);
+      if (fx < 0 || fx >= refW - 1 || fy < 0 || fy >= refH - 1) {
         validMask[i] = 0;
         continue;
       }
-      const rv = refLuma[ry * refW + rx];
+      const x0 = fx | 0;
+      const y0 = fy | 0;
+      const dx = fx - x0;
+      const dy = fy - y0;
+      const row0 = y0 * refW + x0;
+      const row1 = row0 + refW;
+      const top = refLuma[row0] * (1 - dx) + refLuma[row0 + 1] * dx;
+      const bot = refLuma[row1] * (1 - dx) + refLuma[row1 + 1] * dx;
+      const rv = top * (1 - dy) + bot * dy;
       const hv = hsLuma[i];
       validMask[i] = 1;
       refSamples[i] = rv;
@@ -201,8 +213,8 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
   }
 
   let best = { score: -Infinity, corr: -1, zoom: circlePlacement.zoom, x: circlePlacement.x, y: circlePlacement.y };
-  for (let zoom = 1.84; zoom <= 2.46; zoom += .06) {
-    for (let y = .10; y <= .86; y += .05) {
+  for (let zoom = 1.90; zoom <= 2.465; zoom += .056) {
+    for (let y = .12; y <= .825; y += .05) {
       for (let x = .47; x <= .555; x += .02) {
         const res = evaluateCandidate(zoom, x, y);
         if (res.score > best.score) best = { score: res.score, corr: res.corr, zoom, x, y };
@@ -212,7 +224,7 @@ export function calibrateCirclePlacement(headshotBg, headshotMask, referenceBg, 
 
   const coarse = best;
   for (let zoom = coarse.zoom - .06; zoom <= coarse.zoom + .061; zoom += .02) {
-    const z = clamp(zoom, 1.84, 2.45);
+    const z = clamp(zoom, 1.88, 2.46);
     for (let y = coarse.y - .05; y <= coarse.y + .051; y += .015) {
       const cy = clamp(y, .08, .85);
       for (let x = coarse.x - .024; x <= coarse.x + .025; x += .008) {

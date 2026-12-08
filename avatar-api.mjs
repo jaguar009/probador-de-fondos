@@ -129,7 +129,17 @@ async function getAvatarProfile(id) {
     }
     if (Object.keys(parsed).length > 0) scales = parsed;
   }
-  return { avatarType, scales };
+  const assets = Array.isArray(data?.assets) ? data.assets : null;
+  const bodyParts = assets ? {
+    customTorso: assets.some(asset => asset?.assetType?.id === 27),
+    customLeftLeg: assets.some(asset => asset?.assetType?.id === 30),
+    customRightLeg: assets.some(asset => asset?.assetType?.id === 31),
+    korbloxLeg: assets.some(
+      asset => (asset?.assetType?.id === 30 || asset?.assetType?.id === 31)
+        && typeof asset?.name === 'string' && /korblox/i.test(asset.name),
+    ),
+  } : null;
+  return { avatarType, scales, bodyParts };
 }
 
 export async function getAvatar(username, includeOfficial) {
@@ -184,6 +194,7 @@ export async function getAvatar(username, includeOfficial) {
     displayName: typeof displayName === 'string' && displayName ? displayName : name,
     avatarType: avatarProfile?.avatarType ?? null,
     scales: avatarProfile?.scales ?? null,
+    bodyParts: avatarProfile?.bodyParts ?? null,
     fullBody: fullBody?.url ?? null,
     headshot: headshot?.url ?? null,
     framedHeadshot: framedHeadshot?.url !== headshot?.url ? framedHeadshot?.url ?? null : null,
