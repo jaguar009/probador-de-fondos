@@ -251,6 +251,25 @@
           <div class="avatar-grid" id="avatar-comparison"></div>
         </div>
       </details>
+      <details class="panel tool-panel" id="mcp-tools">
+        <summary>Conexión MCP (IA y asistentes)</summary>
+        <div class="tool-content mcp-panel">
+          <p>Conecta Antigravity, Claude, Cursor u otro cliente compatible mediante Streamable HTTP al endpoint del probador:</p>
+          <div class="mcp-endpoint-row">
+            <code id="mcp-endpoint-url"></code>
+            <button type="button" class="secondary" id="copy-mcp-url">Copiar URL</button>
+            <button type="button" class="secondary" id="copy-mcp-config">Copiar config JSON</button>
+          </div>
+          <p id="mcp-copy-status" class="feedback" role="status" aria-live="polite" hidden></p>
+          <pre class="mcp-config-preview"><code id="mcp-config-snippet"></code></pre>
+          <ul class="mcp-capabilities">
+            <li><code>lookup_roblox_avatar</code> — miniaturas públicas, escalas, partes del cuerpo y fondo equipado.</li>
+            <li><code>compute_crop_layout</code> — coordenadas de Perfil principal, Tarjeta, Miniatura circular y Tienda.</li>
+            <li><code>check_background_specs</code> — validación técnica para Creator Hub (2560 × 1440 px, RGB, sRGB, 20 MB).</li>
+            <li><code>build_preview_url</code> — enlace directo del probador precargado con un @usuario.</li>
+          </ul>
+        </div>
+      </details>
       <div class="export-actions">
         <button id="export-sheet" type="button" class="primary tool-action">Exportar hoja de muestra PNG</button>
         <p class="feedback" id="sheet-status" role="status">Incluye el banner, la tarjeta, la miniatura circular y la vista de la tienda.</p>

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
 import { getAvatar, LookupError, readAvatarQuery } from './avatar-api.mjs';
 
 const host = '127.0.0.1';
@@ -57,6 +58,54 @@ async function lookupAvatar(username, includeOfficial, refresh = false) {
   }
 }
 
+let localMcpHandlerPromise;
+async function loadMcpHandler() {
+  if (!localMcpHandlerPromise) {
+    localMcpHandlerPromise = import('./mcp-server.mjs')
+      .then(({ getProbadorMcpHandler }) => req => getProbadorMcpHandler(req.url)(req))
+      .catch(error => {
+        if (error?.code === 'ERR_MODULE_NOT_FOUND') return null;
+        throw error;
+      });
+  }
+  return localMcpHandlerPromise;
+}
+
+async function handleLocalMcp(request, response, url) {
+  const mcpHandler = await loadMcpHandler();
+  if (!mcpHandler) {
+    sendJson(response, 501, {
+      error: 'El endpoint MCP local requiere instalar dependencias con npm install.',
+      code: 'mcp_unavailable',
+    });
+    return;
+  }
+
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(request.headers)) {
+    if (Array.isArray(value)) value.forEach(item => headers.append(key, item));
+    else if (typeof value === 'string') headers.set(key, value);
+  }
+  const hasBody = !['GET', 'HEAD', 'OPTIONS'].includes(request.method ?? 'GET');
+  const webRequest = new Request(url.href, {
+    method: request.method,
+    headers,
+    ...(hasBody ? { body: Readable.toWeb(request), duplex: 'half' } : {}),
+  });
+  const webResponse = await mcpHandler(webRequest);
+  const responseHeaders = Object.fromEntries(webResponse.headers.entries());
+  response.writeHead(webResponse.status, responseHeaders);
+  if (webResponse.body && request.method !== 'HEAD') {
+    const stream = Readable.fromWeb(webResponse.body);
+    stream.on('error', () => {
+      if (!response.destroyed) response.destroy();
+    });
+    stream.pipe(response);
+  } else {
+    response.end();
+  }
+}
+
 const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -73,6 +122,11 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, origin);
     if (url.origin !== origin) {
       sendJson(response, 400, { error: 'Dirección no válida.' });
+      return;
+    }
+
+    if (url.pathname === '/mcp') {
+      await handleLocalMcp(request, response, url);
       return;
     }
 

@@ -1,8 +1,14 @@
 import { getAvatar, LookupError, readAvatarQuery } from './avatar-api.mjs';
+import { getProbadorMcpHandler } from './mcp-server.mjs';
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/mcp') {
+      const mcpHandler = getProbadorMcpHandler(request.url, env.PAGES_ORIGIN);
+      return mcpHandler(request, env, ctx);
+    }
+
     const headers = {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
@@ -48,7 +54,10 @@ export default {
       if (error instanceof LookupError) {
         return Response.json({ error: error.message, code: error.code }, { status: error.status, headers });
       }
-      console.error(error);
+      console.error(JSON.stringify({
+        message: 'avatar api error',
+        error: error instanceof Error ? error.message : String(error),
+      }));
       return Response.json({ error: 'El servicio de avatares encontró un error.', code: 'server_error' }, {
         status: 500,
         headers,

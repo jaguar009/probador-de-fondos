@@ -43,6 +43,21 @@ El probador guarda las referencias en el navegador de esta computadora y las aso
 - **Varios avatares.** Añade hasta dos cuentas al avatar principal. Las tres se prueban con el fondo activo y los ajustes de la vista principal.
 - **Exportación.** El JPG guarda el fondo A con el texto integrado, en 2560 × 1440 y sRGB. Si la imagen tiene otra proporción, aplica un recorte central a 16:9. La hoja PNG guarda el banner, la tarjeta, la miniatura de 105 px y la vista de la tienda.
 
+## Conexión MCP (Model Context Protocol)
+
+El Worker de Cloudflare (y el servidor local tras ejecutar `npm install`) expone un servidor MCP remoto sin estado mediante Streamable HTTP en `/mcp`:
+
+- Producción: `https://probador-de-fondos-api.jaguar009.workers.dev/mcp`
+- Local: `http://127.0.0.1:8787/mcp`
+
+Herramientas disponibles:
+- `lookup_roblox_avatar`: consulta miniaturas públicas, tipo de avatar (`R6`/`R15`), escalas, `bodyParts`, fondo equipado y el encuadre circular estimado.
+- `compute_crop_layout`: calcula las zonas exactas de recorte para Perfil principal, Tarjeta de perfil, Miniatura circular y Tienda.
+- `check_background_specs`: valida resolución, peso, formato y espacio de color según las reglas de Creator Hub.
+- `build_preview_url`: construye la URL directa del probador para un `@usuario`.
+
+Además expone el recurso `probador://specs/roblox-background` y el prompt `revisar-fondo-ugc`.
+
 El ZIP portátil para Windows x64 incluye Node.js y se inicia con `Iniciar.cmd` después de extraer toda la carpeta.
 
 El servidor consulta a Roblox para resolver el nombre de usuario y recuperar miniaturas públicas. Los archivos seleccionados se procesan en el navegador. La tarjeta simula un encuadre panorámico del perfil. En **Actual**, el círculo muestra la miniatura oficial de Roblox si está disponible. En **Mi archivo**, puedes revisar el recorte circular antes de subir el fondo. La vista de **Tienda de Roblox** simula el recorte cuadrado centrado en **Mi archivo**. En **Actual**, muestra la miniatura oficial de la ficha cuando Roblox la devuelve. El mapa y la exportación usan los mismos encuadres.

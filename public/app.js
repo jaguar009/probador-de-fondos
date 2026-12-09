@@ -728,4 +728,55 @@ function setupSupport() {
   }
 }
 
+function setupMcpConnection() {
+  const endpointEl = document.querySelector('#mcp-endpoint-url');
+  const snippetEl = document.querySelector('#mcp-config-snippet');
+  const copyUrlButton = document.querySelector('#copy-mcp-url');
+  const copyConfigButton = document.querySelector('#copy-mcp-config');
+  const statusEl = document.querySelector('#mcp-copy-status');
+  if (!endpointEl || !snippetEl) return;
+
+  const baseOrigin = avatarApiOrigin || location.origin;
+  const endpointUrl = new URL('/mcp', baseOrigin).href;
+  const configJson = JSON.stringify({
+    mcpServers: {
+      'probador-de-fondos': {
+        serverUrl: endpointUrl,
+      },
+    },
+  }, null, 2);
+
+  endpointEl.textContent = endpointUrl;
+  snippetEl.textContent = configJson;
+
+  const resetTimers = new WeakMap();
+  const bindCopy = (button, value, label) => {
+    if (!button) return;
+    button.dataset.defaultLabel ??= button.textContent;
+    button.addEventListener('click', async () => {
+      try {
+        await copyText(value);
+        button.textContent = '¡Copiado!';
+        clearTimeout(resetTimers.get(button));
+        resetTimers.set(button, setTimeout(() => {
+          button.textContent = button.dataset.defaultLabel;
+        }, 2200));
+        if (statusEl) {
+          statusEl.hidden = false;
+          feedback(statusEl, `${label} copiada al portapapeles.`, 'success');
+        }
+      } catch {
+        if (statusEl) {
+          statusEl.hidden = false;
+          feedback(statusEl, `No se pudo copiar automáticamente. Endpoint: ${endpointUrl}`, 'warning');
+        }
+      }
+    });
+  };
+
+  bindCopy(copyUrlButton, endpointUrl, 'URL MCP');
+  bindCopy(copyConfigButton, configJson, 'Configuración MCP');
+}
+
 setupSupport();
+setupMcpConnection();

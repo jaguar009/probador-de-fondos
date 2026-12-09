@@ -357,6 +357,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .design-tile-circle canvas { width: 105px; }
 .avatar-compare-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
 .avatar-compare-form label { flex: 1 1 165px; max-width: 260px; }
+.mcp-endpoint-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.mcp-endpoint-row code { padding: 8px 10px; border-radius: 7px; border: 1px solid #2e3b2e; background: #121913; color: var(--accent); font-size: .84rem; overflow-wrap: anywhere; }
+.mcp-config-preview { margin: 12px 0 0; padding: 12px; border-radius: 8px; border: 1px solid #2e3b2e; background: #121913; color: #e8efe2; font-size: .8rem; line-height: 1.45; overflow-x: auto; }
+.mcp-capabilities { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: .85rem; line-height: 1.55; }
+.mcp-capabilities code { color: #f4f3e8; }
 .export-actions { margin: 15px 0 0; }
 @media (max-width: 670px) {
   .editor-layout { grid-template-columns: 1fr; }
