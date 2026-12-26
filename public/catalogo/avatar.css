@@ -22,7 +22,7 @@
   container-type: size;
   isolation: isolate;
   overflow: hidden;
-  background: #253229;
+  background: #252332;
 }
 
 .av-perfil img {
@@ -38,13 +38,12 @@
 }
 
 .av-perfil .av-fondo {
-  --av-alto: max(calc(100cqh * var(--av-zoom)), calc(100cqw / var(--av-proporcion)));
-  --av-ancho: calc(var(--av-alto) * var(--av-proporcion));
-  width: var(--av-ancho);
-  height: var(--av-alto);
-  left: calc((100cqw - var(--av-ancho)) * var(--av-x));
-  top: calc((100cqh - var(--av-alto)) * var(--av-y));
-  object-fit: cover;
+  height:100%;
+  width:auto;
+  max-width:none;
+  top:0;
+  left:50%;
+  transform:translateX(-50%);
 }
 
 .av-perfil .av-cuerpo {

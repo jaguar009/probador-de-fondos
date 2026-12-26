@@ -1,17 +1,11 @@
-# Añadir un fondo
+# Agregar vistas de perfil a FondoClub
 
-1. Abre [las carpetas del catálogo](https://github.com/jaguar009/probador-de-fondos/tree/main/public/catalogo/nuevos) y entra en una categoría.
-2. Elige **Add file → Upload files**. Arrastra tus imágenes con un nombre descriptivo. La web usará el nombre del archivo como título.
-3. Confirma el cambio en `main`. Cuando termine [la publicación de Pages](https://github.com/jaguar009/probador-de-fondos/actions/workflows/pages.yml), abre [FondoClub](https://jaguar009.github.io/probador-de-fondos/catalogo/) y revisa las vistas PC y Móvil.
+**Este repositorio es público.** Nunca subas un fondo original, una carpeta de trabajo ni un ZIP de la colección. Quitar un archivo después de subirlo puede dejarlo en el historial de Git.
 
-La web prepara las dos vistas con un avatar de ejemplo o con el usuario que elija cada visitante. No hace falta subir capturas ni editar JavaScript. Usa copias aptas para compartir, porque el repositorio y las imágenes son públicos.
+1. En el equipo de diseño abre **Preparar vistas.cmd**. Elige una categoría y tus JPG, PNG o WebP originales. El programa prepara una copia del recorte de perfil de 776 × 240 con la marca integrada y te muestra la carpeta de salida.
+2. Abre [las categorías de FondoClub](https://github.com/jaguar009/probador-de-fondos/tree/main/public/catalogo/nuevos). Elige la categoría correspondiente y usa **Add file → Upload files**. Sube únicamente los WebP protegidos que generó el preparador.
+3. Confirma los cambios en `main`. Tras [la publicación de Pages](https://github.com/jaguar009/probador-de-fondos/actions/workflows/pages.yml), visita [el catálogo](https://jaguar009.github.io/probador-de-fondos/catalogo/) y revisa ambas vistas.
 
+El archivo `Anime/luna-azul.webp` se mostrará como **Luna azul** en **Novedades**. Puedes añadir un nivel de subcarpeta para crear una colección.
 
-- `Música/luna-azul.jpg` aparecerá como **Luna azul** en **Novedades**.
-- `Anime/Verano en Kioto/tren_al_mar.png` aparecerá como **Tren al mar** en **Verano en Kioto**.
-
-Usa una de estas carpetas, con o sin tilde y respetando las mayúsculas.
-
-`Anime` · `Sanrio` · `Animales` · `Música` · `Naturaleza` · `Fantasía` · `Oscuros` · `Pastel` · `Memes` · `Estilo` · `Cine y TV` · `Autos` · `Festivos` · `Gaming`
-
-Se admiten JPG, JPEG, PNG y WebP de hasta 20 MB y 24 megapíxeles. Se recomienda 2560 × 1440. Las copias idénticas dentro de la carpeta de novedades se muestran una sola vez. No vuelvas a subir los 220 fondos de la colección inicial. Para retirar un fondo, elimina su archivo y confirma el cambio.
+La publicación valida las dimensiones y el identificador de las vistas nuevas. La validación se ejecuta después del envío a GitHub y solo controla qué archivos pasan a Pages. Comprueba siempre el recorte antes de subirlo. Se pueden copiar las previsualizaciones públicas.

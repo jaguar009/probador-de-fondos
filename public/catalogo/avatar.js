@@ -90,21 +90,13 @@
       return img;
     };
     const fondo = capa('av-fondo', urlFondo);
-    const ajustar = () => {
-      if (fondo.naturalHeight) {
-        escena.style.setProperty('--av-proporcion', fondo.naturalWidth / fondo.naturalHeight);
-      }
-    };
-    if (fondo.complete) ajustar();
-    else fondo.addEventListener('load', ajustar, { once: true });
-
     const aro = document.createElement('div');
     aro.className = 'av-aro';
     const { x, y, zoom } = perfil.recorte;
     aro.style.setProperty('--av-x', x);
     aro.style.setProperty('--av-y', y);
     aro.style.setProperty('--av-zoom', zoom);
-    aro.append(fondo.cloneNode(), capa('av-cara', perfil.aro, true));
+    aro.append(capa('av-cara', perfil.aro, true));
     escena.append(fondo, capa('av-cuerpo', perfil.cuerpo, true), aro);
     return escena;
   }

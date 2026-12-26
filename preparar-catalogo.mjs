@@ -10,79 +10,27 @@ const categorias = ['Anime', 'Sanrio', 'Animales', 'Música', 'Naturaleza', 'Fan
 const nombres = new Map(categorias.flatMap(c => [[c, c], [c.normalize('NFD').replace(/\p{M}/gu, ''), c]]));
 const fondos = new Map();
 
-// Mismos límites que el probador. Se comprueban cabeceras y dimensiones sin descomprimir la imagen.
-const MAX_BYTES = 20_000_000;
-function medidas(ancho, alto) {
-  return ancho > 0 && alto > 0 && ancho <= 16_384 && alto <= 16_384 && ancho * alto <= 24_000_000;
+// Solo se sirven recortes ya preparados localmente. No se aceptan fotos completas.
+const MAX_BYTES = 500000
+function imagen(b) {
+  if (b.length < 46 || b.length>MAX_BYTES) return false;
+  return b.toString('ascii',0,4)==='RIFF' && b.readUInt32LE(4)+8===b.length &&
+    b.toString('ascii',8,16)==='WEBPVP8 ' && b.readUIntLE(23,3)===0x2a019d &&
+    (b.readUInt16LE(26)&16383)===776 && (b.readUInt16LE(28)&16383)===240 &&
+    b.toString('ascii',b.length-16,b.length-12)==='FCVP' && b.toString('ascii',b.length-8)==='FC-ver01'
 }
-
-function imagen(b, extension) {
-  if (b.length < 25) return false;
-  const texto = i => b.toString('latin1', i, i + 4);
-  if (extension === 'png') {
-    if (b.toString('hex', 0, 8) !== '89504e470d0a1a0a' || b.readUInt32BE(8) !== 13 ||
-        texto(12) !== 'IHDR' || !medidas(b.readUInt32BE(16), b.readUInt32BE(20))) return false;
-    let datos = false;
-    for (let i = 33; i + 12 <= b.length;) {
-      const largo = b.readUInt32BE(i), tipo = texto(i + 4);
-      if (tipo === 'IDAT' && largo) datos = true;
-      if (tipo === 'IEND') return datos && largo === 0 && i + 12 === b.length;
-      i += largo + 12;
-    }
-    return false;
-  }
-  if (extension === 'webp') {
-    if (texto(0) !== 'RIFF' || texto(8) !== 'WEBP' || b.readUInt32LE(4) + 8 !== b.length) return false;
-    let lienzo = false;
-    for (let i = 12; i + 8 <= b.length;) {
-      const tipo = texto(i), largo = b.readUInt32LE(i + 4), p = i + 8;
-      if (p + largo > b.length) return false;
-      if (tipo === 'VP8X') {
-        if (largo !== 10 || !medidas(b.readUIntLE(p + 4, 3) + 1, b.readUIntLE(p + 7, 3) + 1)) return false;
-        lienzo = true;
-      }
-      if (tipo === 'VP8 ' && largo > 10 && b.readUIntLE(p + 3, 3) === 0x2a019d)
-        return medidas(b.readUInt16LE(p + 6) & 16383, b.readUInt16LE(p + 8) & 16383);
-      if (tipo === 'VP8L' && largo > 5 && b[p] === 0x2f) {
-        const n = b.readUInt32LE(p + 1);
-        return medidas((n & 16383) + 1, ((n >>> 14) & 16383) + 1);
-      }
-      if (tipo === 'ANMF' && lienzo && largo > 24)
-        return medidas(b.readUIntLE(p + 6, 3) + 1, b.readUIntLE(p + 9, 3) + 1);
-      i = p + largo + (largo % 2);
-    }
-    return false;
-  }
-  if (b.readUInt16BE(0) !== 0xffd8 || b.readUInt16BE(b.length - 2) !== 0xffd9) return false;
-  let marco = false;
-  for (let i = 2; i + 4 < b.length;) {
-    if (b[i] !== 0xff) return false;
-    while (b[i] === 0xff) i++;
-    if (i + 3 > b.length) return false;
-    const marca = b[i++], largo = b.readUInt16BE(i);
-    if (largo < 2 || i + largo >= b.length - 2) return false;
-    if (marca >= 0xc0 && marca <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marca)) {
-      if (largo < 8 || !medidas(b.readUInt16BE(i + 5), b.readUInt16BE(i + 3))) return false;
-      marco = true;
-    }
-    if (marca === 0xda) return marco && largo >= 6;
-    i += largo;
-  }
-  return false;
-}
-
 const visible = s => s.normalize('NFC').replace(/[-_\s]+/gu, ' ').trim();
 const codificar = s => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 const aviso = (ruta, motivo) => console.warn('Catálogo: se omite', JSON.stringify(ruta), '—', motivo);
 
 function agregar(ruta, partes, tamano) {
-  const archivo = partes.at(-1), ext = /\.(jpe?g|png|webp)$/i.exec(archivo);
+  const archivo = partes.at(-1), ext = /\.(webp)$/i.exec(archivo);
   if (!ext) return;
-  if (!tamano || tamano > MAX_BYTES) return aviso(archivo, 'archivo vacío o mayor de 20 MB');
+  if (!tamano || tamano > MAX_BYTES) return aviso(archivo, 'archivo vacío o mayor de 500 kB');
   const nombre = visible(archivo.slice(0, -ext[0].length));
   if (!nombre) return aviso(archivo, 'falta el nombre del fondo');
   const bytes = readFileSync(ruta);
-  if (!imagen(bytes, ext[1].toLowerCase())) return aviso(archivo, 'formato o dimensiones no válidos');
+  if (!imagen(bytes)) return aviso(archivo, 'formato o dimensiones no válidos');
   const id = 'n-' + createHash('sha256').update(bytes).digest('hex').slice(0, 32);
   if (fondos.has(id)) return aviso(archivo, 'imagen duplicada');
   const title = nombre[0].toLocaleUpperCase('es') + nombre.slice(1);
@@ -122,6 +70,19 @@ try {
   carpetaSegura(publico, true);
   carpetaSegura(catalogo, true);
   const entrada = join(catalogo, 'nuevos');
+  // El sitio empaqueta public/ completo. Detener la publicación si se intenta servir material sin preparar.
+  for (const dir of ['nuevos','imagenes/perfil']){
+    const root=join(catalogo,dir)
+    if(!carpetaSegura(root))continue
+    for(const file of readdirSync(root,{recursive:true})){
+      const route=join(root,file), stat=lstatSync(route)
+      if(stat.isDirectory() || (stat.isFile()&&file.endsWith('.gitkeep')&&stat.size===0))continue
+      if(!stat.isFile() || !/\.webp$/i.test(file) || stat.size>MAX_BYTES || !imagen(readFileSync(route)))
+        throw Error('Imagen sin protección en '+dir+'. Preparar una vista protegida en el equipo antes de subirla.')
+    }
+  }
+  for(const name of readdirSync(join(catalogo,'imagenes'))) if(!['pc','movil','perfil'].includes(name))throw Error('Carpeta no prevista en imagenes')
+
   try {
     if (carpetaSegura(entrada)) recorrer(entrada);
   } catch (error) {
@@ -139,5 +100,5 @@ try {
   }
   console.log('Fondos nuevos en el catálogo:', fondos.size);
 } catch (error) {
-  console.warn('No se pudo preparar nuevos.js. El despliegue continúa.', error.message);
+  console.error('Publicación detenida.', error.message);process.exitCode=1;
 }

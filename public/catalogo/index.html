@@ -9,10 +9,10 @@
 <link rel="icon" href="recursos/gato.svg" type="image/svg+xml">
 <link rel="preload" href="recursos/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="recursos/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilos.css">
-<link rel="stylesheet" href="avatar.css">
+<link rel="stylesheet" href="estilos.css?perfil=2">
+<link rel="stylesheet" href="avatar.css?perfil=2">
 <script defer src="datos.js"></script><script defer src="nuevos.js"></script><script defer src="iconos.js"></script>
-<script defer src="avatar.js"></script><script defer src="app.js"></script>
+<script defer src="avatar.js?perfil=2"></script><script defer src="app.js?perfil=2"></script>
 </head>
 <body>
 <header class="bar"><div class="wrap top">
@@ -24,14 +24,14 @@
 <main class="wrap">
 <section id="spot" aria-label="Fondos destacados" aria-roledescription="carrusel">
 <div id="cover"></div><div class="shade"></div>
-<div class="intro" aria-live="polite"><h1 id="featured"></h1><p id="summary"></p><button id="open-pick">Ver fondo <i data-icon="arrow-up-right"></i></button></div>
+<div class="intro" aria-live="polite"><h1 id="featured"></h1><p id="summary"></p><button id="open-pick">Ver en perfil <i data-icon="arrow-up-right"></i></button></div>
 <div class="dots" id="dots"></div>
 <div class="arrows"><button aria-label="Destacado anterior" id="prev"><i data-icon="chevron-left"></i></button><button aria-label="Destacado siguiente" id="next"><i data-icon="chevron-right"></i></button></div>
 </section>
 <section id="browse" aria-labelledby="heading">
 <div class="toolbar">
 <div class="heading"><h2 id="heading">Explorar fondos</h2><span id="count" aria-live="polite"></span></div>
-<div class="tools"><div class="switch" id="modes" role="group" aria-label="Vista de los fondos"><button data-mode="fondo" aria-pressed="true"><i data-icon="image"></i>Fondo</button><button data-mode="pc" aria-pressed="false"><i data-icon="monitor"></i>PC</button><button data-mode="movil" aria-pressed="false"><i data-icon="smartphone"></i>Móvil</button></div><span class="line"></span>
+<div class="tools"><div class="switch" id="modes" role="group" aria-label="Vista de los fondos"><button data-mode="pc" aria-pressed="false"><i data-icon="monitor"></i>PC</button><button data-mode="movil" aria-pressed="false"><i data-icon="smartphone"></i>Móvil</button></div><span class="line"></span>
 <button id="filters" class="outline"><i data-icon="sliders-horizontal"></i>Filtros</button></div>
 </div>
 <div class="cats"><button id="backcat" class="circle" aria-label="Categorías anteriores" hidden><i data-icon="arrow-left"></i></button><div id="categories" role="group" aria-label="Categorías"></div><button id="morecat" class="circle" aria-label="Más categorías"><i data-icon="arrow-right"></i></button></div>

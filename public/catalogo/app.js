@@ -12,10 +12,11 @@ const byId=new Map(), items=[...(window.NUEVOS||[]).map((v,i)=>({...v,rank:90000
 const collections=[...new Set(items.map(v=>v.collection))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}))
 for(const v of items){byId.set(v.id,v);v.index=clean([v.title,v.sub,v.collection,...v.tags,...v.categories].join(' '))}
 const liked=new Set(load('likes',[]).filter(k=>byId.has(k)))
-const src=(v,m='fondo')=>v.src||'imagenes/'+m+'/'+v.id+'.webp'
+const preview=(v,m)=>'imagenes/'+m+'/'+v.id+'.webp'
+const strip=v=>v.src||preview(v,'perfil')
 const cap=v=>[v.collection.replace(/^\d+ · /,''),v.sub].filter(Boolean).join(' · ')
-const modeName={pc:'PC',movil:'Móvil',fondo:'Fondo'}
-const s={cat:'Todos',mode:'fondo',query:'',likes:false,sort:'curated',collection:''}
+const modeName={pc:'PC',movil:'Móvil'}
+const s={cat:'Todos',mode:matchMedia('(max-width:650px)').matches?'movil':'pc',query:'',likes:false,sort:'curated',collection:''}
 let results=[], current=null, person=null, demo=null, noticeTimer, lookup, cursor=0, wasOpened=false
 function toast(message){
  clearTimeout(noticeTimer);const n=$('notice');($('detail').open?$('detail'):document.body).append(n)
@@ -42,7 +43,7 @@ function pick(index){
  const [num,label,tone,size,left,focus,ms,mx]=featured[cursor],v=items.find(i=>i.n===num)
  $('featured').textContent=v.title;$('summary').textContent=label
  $('spot').style.cssText='--tone:'+tone+';--size:'+size+';--left:'+left+';--focus:'+focus+';--mx:'+mx+';--ms:'+ms
- $('cover').innerHTML='<img alt="" fetchpriority="high" src="'+src(v)+'">'
+ $('cover').innerHTML='<img alt="" fetchpriority="high" src="'+preview(v,'pc')+'">'
  $('open-pick').onclick=()=>openItem(v.id)
  all('#dots button').forEach((b,j)=>b.setAttribute('aria-pressed',j===cursor))
 }
@@ -77,7 +78,7 @@ function reset(likes=false){
  $('q').value='';rail.scrollLeft=0;render()
 }
 $('explore').onclick=$('reset').onclick=()=>reset()
-$('home').onclick=e=>{e.preventDefault();s.mode='fondo';reset();pick(0)}
+$('home').onclick=e=>{e.preventDefault();reset();pick(0)}
 $('likes').onclick=()=>reset(!s.likes)
 const jump=document.createElement('button')
 jump.innerHTML=icon('arrow-up');jump.id='jump';jump.setAttribute('aria-label','Volver a los filtros');jump.className='circle';jump.hidden=true
@@ -96,15 +97,16 @@ function frame(v,mode,small=false){
  return '<span class="frame '+mode+'" data-id="'+v.id+'" data-kind="'+mode+'" data-small="'+Number(small)+'"></span>'
 }
 function paint(node,priority){
- const v=byId.get(node.dataset.id),mode=node.dataset.kind,small=node.dataset.small==='1'
+ const v=byId.get(node.dataset.id),mode=node.dataset.kind
  const profile=person||(v.src?demo:null)
- if(mode!=='fondo'&&profile){
+ if(profile){
   if(!priority){lazy.observe(node);return}
-  node.replaceChildren(Avatares.vista(mode,src(v,small?'tarjeta':'fondo'),profile));return
+  node.replaceChildren(Avatares.vista(mode,strip(v),profile));return
  }
- const img=new Image()
+ if(v.src){node.innerHTML='<span class="waiting">Prueba con tu avatar</span>';return}
+ const img=new Image();img.draggable=false
  img.loading=priority?'eager':'lazy';img.decoding='async';img.alt=v.title+' · '+modeName[mode]
- img.src=src(v,small&&mode==='fondo'?'tarjeta':mode);node.replaceChildren(img)
+ img.src=preview(v,mode);node.replaceChildren(img)
 }
 function refresh(){
  const views=all('#cards .frame')
@@ -114,7 +116,7 @@ function render(){
  const words=clean(s.query).split(' ').filter(Boolean)
  results=items.filter(v=>(!s.likes||liked.has(v.id))&&(s.cat==='Todos'||v.categories.includes(s.cat))&&(!s.collection||v.collection===s.collection)&&words.every(w=>v.index.includes(w)))
  if(s.sort!=='curated')results.sort((a,b)=>s.sort==='az'?a.title.localeCompare(b.title,'es'):s.sort==='recent'?b.rank-a.rank:a.rank-b.rank)
- $('spot').hidden=!!(s.likes||s.query||s.collection||s.cat!=='Todos'||person||s.mode!=='fondo')
+ $('spot').hidden=!!(s.likes||s.query||s.collection||s.cat!=='Todos'||person)
  $('heading').textContent=s.likes?'Mis favoritos':s.query?'Resultados':s.cat==='Todos'?'Explorar fondos':s.cat
  $('count').textContent=results.length
  $('likes').setAttribute('aria-pressed',s.likes);$('explore').setAttribute('aria-pressed',!s.likes)
@@ -122,7 +124,7 @@ function render(){
  all('#categories button').forEach(b=>b.setAttribute('aria-pressed',s.cat===b.dataset.cat))
  $('filters').dataset.applied=!!(s.collection||s.sort!=='curated')
  const chip=(key,value)=>'<button data-remove="'+key+'">'+text(value)+icon('x')+'</button>'
- let a=person||s.mode!=='fondo'?'<button class="accent" data-me>'+icon('user-round')+(person?'@'+text(person.nombre):'Probar con mi avatar')+'</button>':''
+ let a='<button class="accent" data-me>'+icon('user-round')+(person?'@'+text(person.nombre):'Probar con mi avatar')+'</button>'
  if(s.collection)a+=chip('collection',s.collection)
  if(s.sort!=='curated')a+=chip('sort',$('sort').selectedOptions[0].text)
  if(s.cat!=='Todos'||s.query||s.collection||s.sort!=='curated')a+='<button class="under" id="clear">Limpiar filtros</button>'
@@ -154,11 +156,10 @@ function detailContent(){
  const v=current, pair=byId.get(v.pair)
  detail.innerHTML='<div class="poprow"><div class="d-text"><h2 id="detail-title">'+text(v.title)+'</h2><p>'+text(cap(v))+'</p></div>'+
  '<div class="d-actions"><button data-like="'+v.id+'">'+icon('heart')+'</button><button aria-label="Copiar enlace" data-share>'+icon('link-2')+'</button><button data-close aria-label="Cerrar fondo" autofocus>'+icon('x')+'</button></div></div>'+
- '<div class="d-cover"><button aria-label="Ampliar fondo" data-zoom="fondo"><img src="'+text(src(v))+'" alt="'+text(v.title)+'"></button>'+
- '<button class="page-btn left" data-step="-1" aria-label="Fondo anterior">'+icon('chevron-left')+'</button><button class="page-btn right" data-step="1" aria-label="Fondo siguiente">'+icon('chevron-right')+'</button></div>'+
  '<div class="personbar"><button class="smalluser" data-me>'+(person?'<img crossorigin="anonymous" src="'+text(person.retrato)+'" alt=""><span>@'+text(person.nombre)+'</span>':icon('user-round')+'Probar con mi avatar')+'</button>'+
  (pair?'<button class="duo" data-pair>Ver '+pair.sub.toLowerCase()+'</button>':'')+'</div>'+
  '<div class="mockups">'+['pc','movil'].map(m=>'<button class="preview '+(m==='movil'?'m':'')+'" data-zoom="'+m+'" aria-label="Ampliar perfil de '+modeName[m]+'"><span class="viewtitle">'+icon(m==='pc'?'monitor':'smartphone')+modeName[m]+'</span>'+frame(v,m)+'<span class="expand">'+icon('maximize-2')+'</span></button>').join('')+'</div>'
+ detail.insertAdjacentHTML('beforeend','<div class="paging"><button data-step="-1" aria-label="Fondo anterior">'+icon('chevron-left')+'Anterior</button><span>Vista previa</span><button data-step="1" aria-label="Fondo siguiente">Siguiente'+icon('chevron-right')+'</button></div>')
  all('#detail .frame').forEach(n=>paint(n,true));buttons()
  document.title=v.title+' · FondoClub'
 }
@@ -189,6 +190,7 @@ detail.addEventListener('close',()=>{
  else if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 })
 function enlarge(m){
+ if(!['pc','movil'].includes(m))return
  zoom.innerHTML=frame(current,m)+'<button class="circle" aria-label="Cerrar ampliación" data-close>'+icon('x')+'</button>'
  paint(zoom.querySelector('.frame'),true);zoom.showModal()
 }
@@ -228,8 +230,7 @@ function changeUser(p){
  person=p
  $('me').innerHTML=p?'<img crossorigin="anonymous" src="'+text(p.retrato)+'" alt=""><span>@'+text(p.nombre)+'</span>':icon('user-round')+'<span>Mi avatar</span>'
  $('me').setAttribute('aria-label',p?'Cambiar avatar de @'+p.nombre:'Probar con mi avatar')
- if(p&&s.mode==='fondo')s.mode=matchMedia('(max-width:650px)').matches?'movil':'pc'
- render()
+  render()
  if(detail.open)detailContent()
 }
 $('forget').onclick=()=>{user.close();changeUser(null)}
@@ -251,6 +252,9 @@ $('user-form').onsubmit=async e=>{
   clearTimeout(timer);lookup=null;$('submit-user').disabled=false;$('submit-user').textContent='Probar fondos'
  }
 }
+for(const eventName of ['contextmenu','dragstart'])document.addEventListener(eventName,e=>{
+ if(e.target.closest('.frame,#cover,#spot,.preview,.itemlink img'))e.preventDefault()
+})
 render();route()
 if(window.NUEVOS?.length){
  Avatares.buscar('jaguar009ix').then(p=>{demo=p;if(!person){refresh();if(detail.open&&current.src)detailContent()}}).catch(()=>{})
