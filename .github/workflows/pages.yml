@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   pruebas:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     timeout-minutes: 10
@@ -28,8 +28,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm test
+      - name: Probar el editor en Chrome
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+        run: npm test
 
   deploy:
     needs: pruebas
