@@ -1,0 +1,88 @@
+/* Perfil del probador a escala. Los dos encuadres conservan su propia proporción. */
+.av-perfil {
+  --av-proporcion: calc(16 / 9);
+  --av-zoom: 2.5;
+  --av-x: .5;
+  --av-y: .64;
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 970 / 300;
+  border-radius: 1.03% 1.03% 0 0 / 3.33% 3.33% 0 0;
+}
+
+.av-perfil.av-movil {
+  /* Relación nativa del probador, 334 × 283 px al redondear. */
+  aspect-ratio: 680 / 576;
+  border-radius: 2.4% / 2.83%;
+}
+
+.av-perfil,
+.av-perfil .av-aro {
+  container-type: size;
+  isolation: isolate;
+  overflow: hidden;
+  background: #253229;
+}
+
+.av-perfil img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.av-perfil .av-fondo {
+  --av-alto: max(calc(100cqh * var(--av-zoom)), calc(100cqw / var(--av-proporcion)));
+  --av-ancho: calc(var(--av-alto) * var(--av-proporcion));
+  width: var(--av-ancho);
+  height: var(--av-alto);
+  left: calc((100cqw - var(--av-ancho)) * var(--av-x));
+  top: calc((100cqh - var(--av-alto)) * var(--av-y));
+  object-fit: cover;
+}
+
+.av-perfil .av-cuerpo {
+  width: auto;
+  height: 100%;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  object-fit: contain;
+}
+
+/* En escritorio, 8.7vw a 1440 px y solapamiento de 21 px en un banner de 970 × 300. */
+.av-perfil .av-aro {
+  position: absolute;
+  width: calc(100% * 125.28 / 970);
+  aspect-ratio: 1;
+  top: 93%;
+  left: 0;
+  border-radius: 50%;
+}
+
+.av-perfil.av-movil .av-aro {
+  width: 24.8%;
+  top: 100%;
+  margin-top: -5.9cqw;
+}
+
+.av-perfil .av-aro::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #e8f5df47;
+  border-radius: inherit;
+}
+
+.av-perfil .av-cara {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

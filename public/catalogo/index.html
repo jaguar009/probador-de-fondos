@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>FondoClub · Fondos de perfil para Roblox</title>
+<meta name="description" content="Explora fondos por estilo, guarda tus favoritos y pruébalos con tu avatar en PC y móvil. Solo necesitas tu nombre de usuario de Roblox.">
+<link rel="icon" href="recursos/gato.svg" type="image/svg+xml">
+<link rel="preload" href="recursos/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="recursos/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="avatar.css">
+<script defer src="datos.js"></script><script defer src="nuevos.js"></script><script defer src="iconos.js"></script>
+<script defer src="avatar.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="bar"><div class="wrap top">
+<a href="./" id="home" class="brand"><img src="recursos/gato.svg" alt="" width="54" height="44">FondoClub</a>
+<nav aria-label="Navegación"><button id="explore" aria-pressed="true">Explorar</button><button id="likes" aria-pressed="false"><i data-icon="heart"></i>Favoritos<span id="likedCount" hidden></span></button></nav>
+<label class="search"><i data-icon="search"></i><input id="q" type="search" aria-label="Buscar fondos" placeholder="Buscar fondos..." autocomplete="off"><kbd>/</kbd></label>
+<button class="profile" id="me" aria-label="Probar con mi avatar"><i data-icon="user-round"></i><span>Mi avatar</span></button>
+</div></header>
+<main class="wrap">
+<section id="spot" aria-label="Fondos destacados" aria-roledescription="carrusel">
+<div id="cover"></div><div class="shade"></div>
+<div class="intro" aria-live="polite"><h1 id="featured"></h1><p id="summary"></p><button id="open-pick">Ver fondo <i data-icon="arrow-up-right"></i></button></div>
+<div class="dots" id="dots"></div>
+<div class="arrows"><button aria-label="Destacado anterior" id="prev"><i data-icon="chevron-left"></i></button><button aria-label="Destacado siguiente" id="next"><i data-icon="chevron-right"></i></button></div>
+</section>
+<section id="browse" aria-labelledby="heading">
+<div class="toolbar">
+<div class="heading"><h2 id="heading">Explorar fondos</h2><span id="count" aria-live="polite"></span></div>
+<div class="tools"><div class="switch" id="modes" role="group" aria-label="Vista de los fondos"><button data-mode="fondo" aria-pressed="true"><i data-icon="image"></i>Fondo</button><button data-mode="pc" aria-pressed="false"><i data-icon="monitor"></i>PC</button><button data-mode="movil" aria-pressed="false"><i data-icon="smartphone"></i>Móvil</button></div><span class="line"></span>
+<button id="filters" class="outline"><i data-icon="sliders-horizontal"></i>Filtros</button></div>
+</div>
+<div class="cats"><button id="backcat" class="circle" aria-label="Categorías anteriores" hidden><i data-icon="arrow-left"></i></button><div id="categories" role="group" aria-label="Categorías"></div><button id="morecat" class="circle" aria-label="Más categorías"><i data-icon="arrow-right"></i></button></div>
+<div class="active" id="active" hidden></div>
+<div id="cards"></div>
+<div id="empty" hidden><i data-icon="search"></i><h3></h3><p></p><button class="dark" id="reset">Ver todos los fondos</button></div>
+</section>
+<noscript>Activa JavaScript para ver los fondos y probar tu avatar.</noscript>
+</main>
+<footer class="wrap"><span>FondoClub · Catálogo independiente de fondos para Roblox</span><button id="top">Volver arriba <i data-icon="arrow-up"></i></button></footer>
+<dialog id="detail" aria-labelledby="detail-title"></dialog>
+<dialog id="zoom" aria-label="Vista ampliada"></dialog>
+<dialog id="settings" class="popup" aria-labelledby="settings-title">
+<form id="filter-form"><div class="poprow"><h2 id="settings-title">Filtros</h2><button type="button" aria-label="Cerrar filtros" class="circle" data-close><i data-icon="x"></i></button></div>
+<label>Categoría<select id="filter-cat"></select></label>
+<label>Colección<select id="collection"></select></label>
+<label>Orden<select id="sort"><option value="curated">Selección de FondoClub</option><option value="recent">Más recientes</option><option value="old">Más antiguos</option><option value="az">Nombre de A a Z</option></select></label>
+<div class="formactions"><button type="button" id="clearfilters">Restablecer</button><button type="submit" class="dark">Aplicar filtros</button></div>
+</form></dialog>
+<dialog id="user" class="popup" aria-labelledby="user-title">
+<form id="user-form">
+<div class="poprow"><h2 id="user-title">Prueba tu avatar</h2><button type="button" class="circle" aria-label="Cerrar" data-close><i data-icon="x"></i></button></div>
+<p>Escribe tu usuario de Roblox para ver cómo quedan los fondos en tu perfil de PC y móvil.</p>
+<label for="handle">Nombre de usuario</label>
+<div class="userinput"><span>@</span><input id="handle" placeholder="Tu usuario de Roblox" autocorrect="off" spellcheck="false" maxlength="22" autocapitalize="none" required autocomplete="off" aria-describedby="message"></div>
+<small id="message" role="status">Usamos tu avatar público. No necesitas contraseña.</small>
+<button type="submit" id="submit-user" class="pink">Probar fondos</button>
+<button type="button" id="forget" hidden>Volver al avatar de ejemplo</button>
+</form></dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

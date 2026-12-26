@@ -46,6 +46,10 @@ jobs:
             writeFileSync(path, versioned);
           }
           NODE
+      - name: Preparar novedades del catálogo
+        run: |
+          node preparar-catalogo.mjs
+          sed -i "s/nuevos.js/nuevos.js?v=$GITHUB_SHA/g" public/catalogo/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
