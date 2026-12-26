@@ -50,7 +50,7 @@ export async function inspectBackground(file, { profileImage = false } = {}) {
   if (color === UNKNOWN_COLOR) notes.push('No se pudo verificar el perfil de color. Elige sRGB al exportar el fondo.');
   if (image.ambiguousAlpha) notes.push('El archivo usa 32 bits y no declara un canal alfa. Para publicar, exporta un JPG o PNG RGB de 24 bits.');
 
-  return { url, image: preview, format, width, height, bytes: file.size, alpha, color, problems, notes };
+  return { url, image: preview, format, width, height, bytes: file.size, alpha, rgb: image.rgb, color, problems, notes };
 }
 
 export function matchesBackground(first, second) {

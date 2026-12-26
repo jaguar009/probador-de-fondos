@@ -8,14 +8,23 @@
   <title>Probador de fondos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d6f48d'/%3E%3Cpath d='M5 25 13 14 18 20 23 12 28 25Z' fill='%23111713'/%3E%3Ccircle cx='11' cy='9' r='3' fill='%23111713'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./comparison.css">
+  <link rel="stylesheet" href="./layers.css">
+  <link rel="stylesheet" href="./workspace.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Probador de fondos</span>
+      <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Probador de fondos</h1>
+      <nav class="work-tabs" aria-label="Áreas de trabajo">
+        <a href="#workspace"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z M3 10h18 M10 10v10"/></svg>Vistas</a>
+        <a href="#text-tools"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 16 12-12 4 4L8 20l-5 1z M14 6l4 4"/></svg>Editor</a>
+        <a href="#compare-tools"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20 M9 5H3v14h6 M15 5h6v14h-6"/></svg>Comparar</a>
+        <a href="#avatar-tools"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a6 6 0 0 0-12 0v2 M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M16 4a4 4 0 0 1 0 7 M17 14q5 1 5 7"/></svg>Avatares</a>
+      </nav>
       <nav class="topbar-actions" aria-label="Accesos rápidos">
-        <a class="topbar-link" href="https://create.roblox.com/docs/es-es/avatar/backgrounds/specifications" target="_blank" rel="noopener noreferrer">Especificaciones de Roblox</a>
+        <button type="button" class="icon-btn" id="theme" aria-label="Modo claro" aria-pressed="false" title="Modo claro"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
         <button type="button" class="support-pill" id="open-support" aria-haspopup="dialog" aria-controls="support-dialog">
           <svg class="robux-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 1.75 20.88 6.88v10.24L12 22.25 3.12 17.12V6.88L12 1.75Zm0 2.31L5.12 8.03v7.94L12 19.94l6.88-3.97V8.03L12 4.06ZM9 9h6v6H9V9Z"/>
@@ -28,21 +37,29 @@
 
   <main class="workspace" id="workspace" data-device="desktop" data-guides="false" data-avatar="true">
     <div class="intro">
-      <div>
-        <h1>Vista previa de perfil</h1>
-        <p>Prueba tu fondo con un avatar real antes de subirlo a Roblox.</p>
-        <a class="tool-link" href="#herramientas">Herramientas de diseño</a>
+      <div class="segmented devices" role="group" aria-label="Tamaño de la vista previa">
+        <button type="button" id="desktop" aria-pressed="true"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v12H3z M12 16v4 M8 20h8"/></svg>Escritorio</button>
+        <button type="button" id="mobile" aria-pressed="false"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18H6z M11 18h2"/></svg>Móvil</button>
       </div>
-      <div class="segmented" role="group" aria-label="Tamaño de la vista previa">
-        <button type="button" id="desktop" aria-pressed="true">Escritorio</button>
-        <button type="button" id="mobile" aria-pressed="false">Móvil</button>
+      <div class="project-bar">
+        <span id="save-status" title="El borrador se guarda en este navegador">Guardado local automático</span>
+        <button class="icon-btn" id="undo" disabled aria-label="Deshacer" title="Deshacer (Ctrl+Z)"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h10a6 6 0 0 1 0 12h-2 M9 5l-5 5 5 5"/></svg></button>
+        <button class="icon-btn" id="redo" disabled aria-label="Rehacer" title="Rehacer (Ctrl+Y)"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10H10a6 6 0 0 0 0 12h2 M15 5l5 5-5 5"/></svg></button>
+        <details class="export-menu">
+          <summary class="primary"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Exportar <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div>
+            <button data-export="background">Fondo editado · JPG</button>
+            <button data-export="sheet">Hoja de muestra · PNG</button>
+            <button data-export="zip">Cuatro vistas · ZIP</button>
+          </div>
+        </details>
       </div>
     </div>
-
+    <div id="toast" role="status" hidden></div>
     <div class="studio">
       <aside class="inspector panel" aria-label="Controles del probador">
         <section aria-labelledby="avatar-heading">
-          <h2 id="avatar-heading">Avatar de Roblox</h2>
+          <h2 id="avatar-heading"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M4 21a8 7 0 1 1 16 0"/></svg>Avatar de Roblox</h2>
           <form id="avatar-form">
             <label class="field-label" for="username">Nombre de usuario</label>
             <div class="search-row">
@@ -51,6 +68,7 @@
             </div>
             <p id="avatar-status" class="feedback" role="status" aria-live="polite">Cargando avatar de ejemplo…</p>
           </form>
+          <div id="avatar-actions" class="avatar-actions"></div>
           <fieldset class="background-picker" aria-describedby="equipped-status">
             <legend>Fondo en la vista</legend>
             <div class="segmented background-modes">
@@ -77,34 +95,43 @@
         </section>
 
         <section aria-labelledby="file-heading">
-          <h2 id="file-heading">Archivo del fondo</h2>
+          <h2 id="file-heading"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M15 8h1"/></svg>Fondo</h2>
           <input id="background-file" type="file" accept=".jpg,.jpeg,.png,.tga,.bmp,image/jpeg,image/png,image/bmp" hidden>
           <button class="dropzone" id="dropzone" type="button" aria-describedby="file-specs">
-            <span class="upload-symbol" aria-hidden="true">↑</span>
+            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>
             <strong id="file-action">Seleccionar imagen</strong>
             <span>También puedes arrastrarla aquí</span>
           </button>
-          <p class="specs" id="file-specs">2560 × 1440 px · JPG, PNG, TGA, BMP · 20 MB máx.</p>
+          <p class="specs" id="file-specs">2560 × 1440 · JPG, PNG, TGA, BMP · 20 MB</p>
           <div class="file-result" aria-live="polite" aria-atomic="true">
             <span id="file-name">Fondo de ejemplo</span>
-            <p class="feedback" id="file-status">Tus archivos se procesan en este navegador.</p>
+            <p class="feedback" id="file-status">Tu diseño se guarda solo en este navegador.</p>
             <ul id="file-details" hidden></ul>
           </div>
+          <details id="quality" hidden>
+            <summary>Revisión del archivo <output id="score"></output></summary>
+            <ul id="checks"></ul>
+            <a href="#text-tools">Ajustar recorte y capas</a>
+          </details>
           <button class="text-button" id="use-file-as-original" type="button" hidden>Usar este archivo en Actual</button>
           <button class="text-button" id="reset-file" type="button" hidden>Volver al fondo de ejemplo</button>
         </section>
 
-        <section class="switches" aria-label="Ajustes de vista">
+        <details class="switches" open>
+          <summary>Ajustes de vista</summary>
           <label class="switch-row">Mostrar avatar<input id="show-avatar" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label>
           <label class="switch-row">Mostrar aro<input id="show-frame" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label>
           <label class="switch-row">Guías de recorte<input id="show-guides" type="checkbox" role="switch" aria-describedby="guide-description"><span class="switch-track" aria-hidden="true"></span></label>
           <p id="guide-description" class="feedback" hidden>Las líneas marcan una zona central y un horizonte orientativos.</p>
-        </section>
+        </details>
       </aside>
 
       <div class="gallery" aria-label="Vistas del fondo">
         <section class="panel preview-panel profile" aria-labelledby="profile-heading">
-          <h2 id="profile-heading">Perfil principal</h2>
+          <div class="preview-heading">
+            <h2 id="profile-heading">Perfil principal</h2>
+            <button id="expand" class="icon-btn" aria-label="Pantalla completa" title="Pantalla completa"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+          </div>
           <section class="reference-editor" id="profile-reference-editor" aria-labelledby="reference-editor-heading" hidden>
             <h3 id="reference-editor-heading">Recortar captura al banner</h3>
             <p>Arrastra el recuadro hasta el banner o introduce sus coordenadas en píxeles.</p>
@@ -206,9 +233,17 @@
     <section id="herramientas" class="tools-workspace" aria-labelledby="tools-title">
       <h2 id="tools-title">Herramientas de diseño</h2>
       <details class="panel tool-panel" id="text-tools">
-        <summary>Editor de texto y mapa de recortes</summary>
+        <summary>Editor de fondo, texto y capas</summary>
         <div class="editor-layout">
           <div class="editor-controls">
+            <div class="crop-controls">
+              <label>Zoom del fondo <output id="zoom-value">100%</output><input id="crop-zoom" type="range" min="100" max="400" step="1" value="100"></label>
+              <div class="pan-controls">
+                <label>Horizontal<input id="crop-x" type="range" value="50"></label>
+                <label>Vertical<input id="crop-y" type="range" value="50"></label>
+              </div>
+              <button class="text-button" type="button" id="crop-reset">Restablecer encuadre</button>
+            </div>
             <label>Texto del fondo <input id="design-text" maxlength="90" placeholder="Escribe una frase"></label>
             <div class="editor-pair">
               <label>Fuente <select id="design-font"><option value="serif">Serif clásica</option><option value="sans">Redondeada</option><option value="script">Manuscrita</option><option value="mono">Monoespaciada</option></select></label>
@@ -219,14 +254,20 @@
             <label>Posición horizontal <output id="x-value">50%</output><input id="design-x" type="range" min="0" max="100" value="50"></label>
             <label>Posición vertical <output id="y-value">35%</output><input id="design-y" type="range" min="0" max="100" value="35"></label>
             <button class="secondary" type="button" id="center-arc">Arco centrado para la miniatura</button>
+            <div id="layer-tools"></div>
             <button class="primary tool-action" type="button" id="export-background">Exportar fondo JPG</button>
             <p class="feedback" id="editor-status" role="status">El editor usa Mi archivo o el fondo de ejemplo.</p>
           </div>
           <div class="source-editor">
-            <label class="mask-control">Silueta sobre el original <select id="guide-avatar"><option value="profile">Perfil principal</option><option value="card">Tarjeta</option><option value="circle">Miniatura</option><option value="off">Ocultar silueta</option></select></label>
+            <div class="map-toolbar">
+              <label class="mask-control">Silueta <select id="guide-avatar"><option value="profile">Perfil principal</option><option value="card">Tarjeta</option><option value="circle">Miniatura</option><option value="off">Ocultar silueta</option></select></label>
+              <label><input id="move-base" type="checkbox"> Mover fondo</label>
+              <label><input id="safe-zone" type="checkbox"> Zona común</label>
+            </div>
             <canvas id="source-map" aria-label="Imagen original con recortes y silueta"></canvas>
             <div class="guide-key"><span>Perfil principal</span><span>Tarjeta</span><span>Miniatura</span><span>Tienda</span></div>
-            <p class="feedback">Toca o arrastra sobre la imagen para mover el texto. Las líneas muestran los recortes de la simulación.</p>
+            <p class="feedback">Arrastra para colocar el texto o activa «Mover fondo» para ajustar la imagen. La zona común muestra qué parte del fondo sale en las cuatro vistas, sin descontar el avatar.</p>
+            <p id="crop-note" class="feedback">El JPG usará el encuadre visible.</p>
             <div class="editor-views" id="editor-views"></div>
           </div>
         </div>
@@ -234,9 +275,12 @@
       <details class="panel tool-panel" id="compare-tools">
         <summary>Comparar fondos A/B</summary>
         <div class="tool-content">
-          <p>A usa Mi archivo o el ejemplo, con el texto del editor. Carga otra versión como fondo B.</p>
-          <label class="file-control">Archivo B <input id="compare-file" type="file" accept=".jpg,.jpeg,.png,.tga,.bmp"></label>
+          <p>A incluye el recorte, el texto y las capas del editor. Carga otra versión como B y arrastra la línea para comparar.</p>
+          <button class="secondary" id="choose-b" type="button">Seleccionar fondo B</button>
+          <input id="compare-file" type="file" accept=".jpg,.jpeg,.png,.tga,.bmp" hidden>
+          <button class="text-button" id="remove-b" type="button" hidden>Quitar fondo B</button>
           <p id="compare-status" class="feedback" role="status"></p>
+          <div id="swipe-view"></div>
           <div class="comparison-grid" id="comparison"></div>
         </div>
       </details>
@@ -272,10 +316,16 @@
       </details>
       <div class="export-actions">
         <button id="export-sheet" type="button" class="primary tool-action">Exportar hoja de muestra PNG</button>
+        <button id="export-zip" type="button" class="secondary tool-action">Descargar vistas en ZIP</button>
         <p class="feedback" id="sheet-status" role="status">Incluye el banner, la tarjeta, la miniatura circular y la vista de la tienda.</p>
       </div>
     </section>
 
+    <div class="project-info">
+      <span id="draft-info" role="status">El diseño se guarda en este navegador.</span>
+      <button type="button" id="forget-draft" class="text-button">Eliminar borrador local</button>
+      <a href="https://create.roblox.com/docs/es-es/avatar/backgrounds/specifications" target="_blank" rel="noopener noreferrer">Especificaciones de Roblox</a>
+    </div>
     <footer class="panel support-footer" id="apoyar" aria-labelledby="support-footer-title">
       <div class="support-footer-copy">
         <span class="support-badge" aria-hidden="true">
@@ -322,6 +372,19 @@
       <p class="feedback" id="support-copy-status" role="status" aria-live="polite" hidden></p>
       <p class="feedback support-note">También puedes buscarme en Roblox o en experiencias de donación como PLS DONATE con el usuario <strong>Jaguar009ix</strong>. ¡Gracias por el apoyo!</p>
     </div>
+  </dialog>
+  <dialog id="viewer" aria-label="Inspeccionar vista">
+    <div class="viewer-head">
+      <select id="view-select" aria-label="Vista ampliada">
+        <option value="profile">Perfil principal</option><option value="card">Tarjeta de perfil</option>
+        <option value="circle">Miniatura circular</option><option value="marketplace">Tienda de Roblox</option>
+      </select>
+      <button id="zoom-out" class="icon-btn" aria-label="Alejar">−</button>
+      <button id="zoom-reset" class="secondary" title="Restablecer zoom">100%</button>
+      <button id="zoom-in" class="icon-btn" aria-label="Acercar">+</button>
+      <button id="exit-viewer" class="icon-btn" aria-label="Cerrar"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+    </div>
+    <div id="view-stage"><canvas id="big-preview"></canvas></div>
   </dialog>
 </body>
 </html>

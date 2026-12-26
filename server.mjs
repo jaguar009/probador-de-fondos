@@ -20,6 +20,17 @@ const staticFiles = new Map([
   ['/demo-background.jpg', ['demo-background.jpg', 'image/jpeg']],
 ]);
 
+for (const module of ['workspace', 'comparison', 'viewer', 'previews-zip', 'crop', 'project', 'favorites', 'layers']) {
+  staticFiles.set(`/${module}.js`, [`${module}.js`, 'text/javascript; charset=utf-8']);
+}
+for (const style of ['workspace', 'comparison', 'layers']) {
+  staticFiles.set(`/${style}.css`, [`${style}.css`, 'text/css; charset=utf-8']);
+}
+for (const font of ['plus-jakarta-sans', 'montserrat']) {
+  const path = `catalogo/recursos/${font}.woff2`;
+  staticFiles.set('/' + path, [path, 'font/woff2']);
+}
+
 const responseCache = new Map();
 const activeLookups = new Map();
 const cacheLimit = 100;

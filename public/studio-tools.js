@@ -1,5 +1,11 @@
+import { renderSwipe } from './comparison.js';
+import { exportViews } from './previews-zip.js';
+import { setupLayers } from './layers.js';
+import { setupProject } from './project.js';
+import { setupCrop, paintBase } from './crop.js';
+import { setupViewer } from './viewer.js';
 import { inspectBackground } from './image-file.js';
-import { cropWindow, drawLettering, drawScene, drawSourceMap, fittedCanvas, viewHeight, views } from './art-layout.js';
+import { cropWindow, drawLettering, drawScene, drawSourceMap, viewHeight, views } from './art-layout.js';
 
 function element(id) {
   return document.getElementById(id);
@@ -50,18 +56,25 @@ async function addSrgbProfile(jpeg) {
   return new Blob(segments, { type: 'image/jpeg' });
 }
 
-function previewTile(view, source, avatar, state, text) {
-  const tile = document.createElement('figure');
-  tile.className = `design-tile design-tile-${view.id}`;
-  const caption = document.createElement('figcaption');
-  const canvas = document.createElement('canvas');
-  caption.textContent = view.name;
+function previewTile(view, source, avatar, state, text, existing) {
+  const tile = existing || document.createElement('figure');
+  const canvas = existing?.querySelector('canvas') || document.createElement('canvas');
+  if (!existing) {
+    tile.className = `design-tile design-tile-${view.id}`;
+    const caption = document.createElement('figcaption');
+    caption.textContent = view.name;
+    canvas.setAttribute('aria-label', view.name);
+    tile.append(caption, canvas);
+  }
   const width = view.id === 'circle' ? 210 : view.id === 'marketplace' ? 420 : 680;
-  canvas.width = width;
-  canvas.height = Math.round(viewHeight(view.id, state.device, width));
-  canvas.setAttribute('aria-label', view.name);
+  const height = Math.round(viewHeight(view.id, state.device, width));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  } else {
+    canvas.getContext('2d').clearRect(0, 0, width, height);
+  }
   drawScene(canvas.getContext('2d'), view.id, state.device, 0, 0, canvas.width, canvas.height, source, avatar, state, text);
-  tile.append(caption, canvas);
   return tile;
 }
 
@@ -70,7 +83,7 @@ function setStatus(target, message, tone = '') {
   target.dataset.tone = tone;
 }
 
-export function setupStudio(getState, fetchAvatar) {
+export function setupStudio(getState, fetchAvatar, restoreFile) {
   const inputs = Object.fromEntries(['text', 'font', 'color', 'size', 'curve', 'x', 'y'].map(key => [key, element(`design-${key}`)]));
   const overlayCopies = Array.from(document.querySelectorAll('.art-layer'), layer => {
     const canvas = document.createElement('canvas');
@@ -81,7 +94,10 @@ export function setupStudio(getState, fetchAvatar) {
     return canvas;
   });
   const sections = ['text-tools', 'compare-tools', 'avatar-tools'].map(element);
-  const clipboard = document.createElement('canvas');
+  const master = document.createElement('canvas');
+  master.width = 2560;
+  master.height = 1440;
+  let lastSource, dirty = true, overlayDirty = true;
   const sourceMap = element('source-map');
   const sample = new Image();
   let candidate;
@@ -92,7 +108,7 @@ export function setupStudio(getState, fetchAvatar) {
 
   function textSettings() {
     return {
-      value: inputs.text.value.trim(),
+      value: inputs.text.value,
       font: inputs.font.value,
       color: inputs.color.value,
       size: inputs.size.valueAsNumber,
@@ -102,30 +118,60 @@ export function setupStudio(getState, fetchAvatar) {
     };
   }
 
-  function renderOverlay(state, source, text) {
-    const show = Boolean(source && text.value && state.mode === 'file');
-    if (show) {
-      const size = fittedCanvas(source);
-      clipboard.width = size.width;
-      clipboard.height = size.height;
-      drawLettering(clipboard.getContext('2d'), clipboard.width, clipboard.height, text);
-    }
-    for (const layer of overlayCopies) {
-      layer.hidden = !show;
-      if (!show) continue;
-      layer.width = clipboard.width;
-      layer.height = clipboard.height;
-      layer.getContext('2d').drawImage(clipboard, 0, 0);
-    }
+  const raw = () => getState().local?.image || (sample.naturalWidth ? sample : null);
+  const crop = setupCrop(sourceMap, raw, edited);
+  const layers = setupLayers(element('layer-tools'), edited);
+  const project = setupProject(() => ({
+    file: getState().local?.file, text: textSettings(), crop: crop.read(), layers: layers.snapshot(),
+    comparison: candidate?.file,
+  }), async data => {
+    if (data.file !== getState().local?.file) await restoreFile(data.file);
+    if (data.comparison !== candidate?.file) await loadCandidate(data.comparison, true);
+    await layers.restore(data.layers);
+    crop.set(data.crop);
+    for (const [key, field] of Object.entries(inputs)) field.value = data.text[key === 'text' ? 'value' : key];
+    dirty = true;
+    update();
+  });
+
+  function edited() {
+    dirty = true;
+    update();
+    project.change();
   }
 
-  function artwork(state) {
-    return state.local?.image || (sample.complete && sample.naturalWidth ? sample : null);
+  // Reuse the very same flattened, colour-managed frame for every preview and download.
+  function artwork() {
+    const source = raw();
+    if (!source) return null;
+    if (dirty || source !== lastSource) {
+      const ctx = paintBase(master, source, crop.read());
+      layers.draw(ctx, master.width, master.height);
+      drawLettering(ctx, master.width, master.height, textSettings());
+      dirty = false;
+      overlayDirty = true;
+      lastSource = source;
+    }
+    return master;
+  }
+
+  function renderOverlay(state, source) {
+    for (const layer of overlayCopies) {
+      layer.hidden = !source || state.mode !== 'file';
+      if (!source || !overlayDirty) continue;
+      const width = layer.closest('.profile-scene') ? 1920 : layer.closest('.portrait') ? 640 : 1280;
+      if (layer.width !== width) {
+        layer.width = width;
+        layer.height = width * 9 / 16;
+      }
+      layer.getContext('2d').drawImage(source, 0, 0, layer.width, layer.height);
+    }
+    if (source) overlayDirty = false;
   }
 
   function visibleArtwork(state) {
     if (state.mode === 'equipped') return state.equippedSource;
-    if (state.mode === 'file') return artwork(state);
+    if (state.mode === 'file') return artwork();
     return null;
   }
 
@@ -160,33 +206,40 @@ export function setupStudio(getState, fetchAvatar) {
   function render() {
     repaint = undefined;
     const state = getState();
-    const source = artwork(state);
+    const source = artwork();
     const text = textSettings();
     element('size-value').value = `${text.size} px`;
     element('curve-value').value = `${text.curve}°`;
     element('x-value').value = `${text.x}%`;
     element('y-value').value = `${text.y}%`;
-    renderOverlay(state, source, text);
+    renderOverlay(state, source);
+    crop.update();
     if (sections[0].open && source) {
-      drawSourceMap(sourceMap, source, state.avatar, state.device, element('guide-avatar').value, text, state.circlePlacement);
-      element('editor-views').replaceChildren(...views.map(view => previewTile(view, source, state.avatar, state, text)));
+      drawSourceMap(sourceMap, source, state.avatar, state.device, element('guide-avatar').value, null, state.circlePlacement, element('safe-zone').checked);
+      const tiles = element('editor-views');
+      views.forEach((view, index) => {
+        const existing = tiles.children[index];
+        const tile = previewTile(view, source, state.avatar, state, null, existing);
+        if (!existing) tiles.append(tile);
+      });
     }
     if (sections[1].open) {
       const compare = element('comparison');
       compare.replaceChildren();
-      for (const [label, image, lettering] of [
-        [`A · ${state.local?.name ?? 'Ejemplo'}`, source, text],
-        [`B · ${candidate?.name ?? 'Sin archivo'}`, candidate?.image, null],
+      for (const [label, image] of [
+        [`A · ${state.local?.name ?? 'Ejemplo'}`, source],
+        [`B · ${candidate?.name ?? 'Sin archivo'}`, candidate?.canvas],
       ]) {
         const column = document.createElement('article');
         const heading = document.createElement('h3');
         heading.textContent = label;
         column.append(heading);
-        if (image) column.append(...views.map(view => previewTile(view, image, state.avatar, state, lettering)));
+        if (image) column.append(...views.map(view => previewTile(view, image, state.avatar, state, null)));
         compare.append(column);
       }
+      renderSwipe(element('swipe-view'), compare);
     }
-    if (sections[2].open) fillAvatarGrid(state, visibleArtwork(state), state.mode === 'file' ? text : null);
+    if (sections[2].open) fillAvatarGrid(state, visibleArtwork(state), null);
   }
 
   function update() {
@@ -194,41 +247,56 @@ export function setupStudio(getState, fetchAvatar) {
   }
 
   function placeText(event) {
+    if (crop.moving()) return;
     const rect = sourceMap.getBoundingClientRect();
     const percent = (position, origin, size) => Math.round(Math.max(0, Math.min(100, (position - origin) / size * 100)));
     inputs.x.value = percent(event.clientX, rect.left, rect.width);
     inputs.y.value = percent(event.clientY, rect.top, rect.height);
-    update();
+    edited();
   }
   sourceMap.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || crop.moving()) return;
     sourceMap.setPointerCapture(event.pointerId);
     placeText(event);
   });
   sourceMap.addEventListener('pointermove', event => {
     if (sourceMap.hasPointerCapture(event.pointerId)) placeText(event);
   });
-  for (const input of Object.values(inputs)) input.addEventListener('input', update);
+  for (const input of Object.values(inputs)) input.addEventListener('input', edited);
   for (const section of sections) section.addEventListener('toggle', update);
+  element('safe-zone').addEventListener('change', update);
   element('guide-avatar').addEventListener('change', update);
   element('center-arc').addEventListener('click', () => {
     const state = getState();
-    const source = artwork(state);
-    const ratio = source ? source.naturalWidth / source.naturalHeight : 16 / 9;
+    const ratio = 16 / 9;
     const crop = cropWindow('circle', 'desktop', 1, 1, ratio, 1, undefined, state.circlePlacement);
     inputs.x.value = Math.round((crop.x + crop.w / 2) * 100);
     inputs.y.value = Math.round((crop.y + crop.h * .18) * 100);
     inputs.curve.value = 65;
-    update();
+    edited();
     inputs.text.focus();
   });
 
+  element('choose-b').onclick = () => element('compare-file').click();
+  element('remove-b').onclick = () => loadCandidate(null);
   element('compare-file').addEventListener('change', async event => {
     const file = event.target.files[0];
     event.target.value = '';
-    if (!file) return;
+    if (file) await loadCandidate(file);
+  });
+
+  async function loadCandidate(file, restoring = false) {
     const requested = ++selection;
     const status = element('compare-status');
+    if (!file) {
+      candidate = undefined;
+      element('remove-b').hidden = true;
+      element('choose-b').textContent = 'Seleccionar fondo B';
+      if (!restoring) project.change();
+      setStatus(status, '');
+      update();
+      return;
+    }
     setStatus(status, 'Abriendo fondo B…');
     try {
       const image = await inspectBackground(file);
@@ -236,15 +304,26 @@ export function setupStudio(getState, fetchAvatar) {
         URL.revokeObjectURL(image.url);
         return;
       }
-      if (candidate) URL.revokeObjectURL(candidate.url);
-      candidate = { ...image, name: file.name };
+      const canvas = document.createElement('canvas');
+      canvas.width = 1280;
+      canvas.height = 720;
+      paintBase(canvas, image.image);
+      URL.revokeObjectURL(image.url);
+      candidate = { canvas, file, name: file.name };
+      element('remove-b').hidden = false;
+      element('choose-b').textContent = 'Cambiar fondo B';
+      if (!restoring) project.change();
       const messages = [...image.problems, ...image.notes];
+      if (Math.abs(image.image.naturalWidth / image.image.naturalHeight - 16 / 9) > .001) {
+        messages.push('Vista B con recorte central a 16:9.');
+      }
       setStatus(status, [`B cargado · ${image.width} × ${image.height} px`, ...messages].join(' · '), messages.length ? 'warning' : 'success');
       update();
     } catch (error) {
       if (requested === selection) setStatus(status, error.message, 'error');
+      if (restoring) throw error;
     }
-  });
+  }
 
   element('compare-avatar-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -286,7 +365,7 @@ export function setupStudio(getState, fetchAvatar) {
     const button = event.currentTarget;
     const status = element('editor-status');
     const state = getState();
-    const source = artwork(state);
+    const source = artwork();
     if (!source) {
       setStatus(status, 'Selecciona un fondo para exportar.', 'error');
       return;
@@ -294,20 +373,8 @@ export function setupStudio(getState, fetchAvatar) {
     button.disabled = true;
     setStatus(status, 'Generando JPG…');
     try {
-      const output = document.createElement('canvas');
-      output.width = 2560;
-      output.height = 1440;
-      const ctx = output.getContext('2d', { alpha: false, colorSpace: 'srgb' });
-      const width = Math.max(output.width, output.height * source.naturalWidth / source.naturalHeight);
-      const height = width * source.naturalHeight / source.naturalWidth;
-      ctx.fillStyle = '#25272b';
-      ctx.fillRect(0, 0, output.width, output.height);
-      ctx.translate((output.width - width) / 2, (output.height - height) / 2);
-      ctx.drawImage(source, 0, 0, width, height);
-      drawLettering(ctx, width, height, textSettings());
-      await download(await addSrgbProfile(await canvasBlob(output, 'image/jpeg', .95)), 'fondo-editado.jpg');
-      const cropped = Math.abs(source.naturalWidth / source.naturalHeight - 16 / 9) > .002;
-      setStatus(status, cropped ? 'JPG exportado con recorte central a 16:9.' : 'JPG de 2560 × 1440 px exportado.', 'success');
+      await download(await addSrgbProfile(await canvasBlob(source, 'image/jpeg', .95)), 'fondo-editado.jpg');
+      setStatus(status, 'JPG de 2560 × 1440 px exportado en sRGB.', 'success');
     } catch (error) {
       setStatus(status, error.message, 'error');
     } finally {
@@ -315,7 +382,7 @@ export function setupStudio(getState, fetchAvatar) {
     }
   });
 
-  element('export-sheet').addEventListener('click', async event => {
+  for (const type of ['sheet', 'zip']) element('export-' + type).addEventListener('click', async event => {
     const button = event.currentTarget;
     const status = element('sheet-status');
     const state = getState();
@@ -328,8 +395,20 @@ export function setupStudio(getState, fetchAvatar) {
       return;
     }
     button.disabled = true;
-    setStatus(status, 'Generando hoja…');
+    setStatus(status, type === 'zip' ? 'Generando ZIP…' : 'Generando hoja…');
     try {
+      if (type === 'zip') {
+        // Freeze all four views before asynchronous ZIP encoding, even if editing continues.
+        const frozen = source === master ? document.createElement('canvas') : source;
+        if (source === master) {
+          frozen.width = master.width;
+          frozen.height = master.height;
+          frozen.getContext('2d').drawImage(master, 0, 0);
+        }
+        await download(await exportViews(state, frozen, null), 'vistas-del-fondo.zip');
+        setStatus(status, 'ZIP con cuatro vistas exportado.', 'success');
+        return;
+      }
       const sheet = document.createElement('canvas');
       const bannerWidth = 1024;
       const bannerHeight = Math.round(viewHeight('profile', state.device, bannerWidth));
@@ -341,7 +420,7 @@ export function setupStudio(getState, fetchAvatar) {
       sheet.width = 1104;
       sheet.height = Math.max(secondRow + cardHeight, marketplaceTop + marketplaceSize) + 40;
       const ctx = sheet.getContext('2d');
-      const text = state.mode === 'file' ? textSettings() : null;
+      const text = null;
       ctx.fillStyle = '#151c16';
       ctx.fillRect(0, 0, sheet.width, sheet.height);
       ctx.fillStyle = '#f4f3e8';
@@ -368,5 +447,16 @@ export function setupStudio(getState, fetchAvatar) {
 
   sample.addEventListener('load', update);
   sample.src = new URL('./demo-background.jpg', import.meta.url).href;
-  return { update };
+  setupViewer(() => {
+    const state = getState();
+    return { state, source: visibleArtwork(state) };
+  });
+  return {
+    update, start: project.start,
+    fileChanged() {
+      crop.set();
+      edited();
+      project.commit();
+    },
+  };
 }

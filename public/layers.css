@@ -1,0 +1,47 @@
+#layer-tools,
+#layer-tools .layer-editor,
+#layer-typography {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+#layer-tools {
+  padding-block: 14px;
+  border-block: 1px solid var(--line);
+  font-size: .87rem;
+}
+#layer-tools .layer-header { display: flex; justify-content: space-between; align-items: center; }
+#layer-count { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+#layer-tools .layer-editor { padding: 0; border: 0; margin: 0; }
+#layer-status { margin: 0; font-size: .78rem; }
+#layer-tools .layer-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+#layer-tools .layer-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#layer-tools .secondary { padding: 6px 8px; font-size: .84rem; }
+#layer-tools .layer-actions .secondary { min-width: 34px; }
+#layer-tools :is(#layer-up, #layer-down) { font-size: 1.1rem; line-height: 1; }
+#layer-tools #layer-remove { margin: 0 0 0 auto; min-height: 36px; color: var(--warning); }
+#layer-tools button:disabled { cursor: default; opacity: .45; }
+#layer-tools label { min-width: 0; }
+#layer-tools :is(input[type="text"], select) {
+  color: inherit;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  text-overflow: ellipsis;
+}
+#layer-tools .layer-pair > div { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; }
+#layer-tools .layer-pair label { font-size: .79rem; }
+#layer-tools .layer-pair output { font-size: .76rem; margin-left: auto; }
+#layer-tools input[type="range"] { min-width: 0; height: 28px; flex: 1 0 100%; }
+#layer-tools .layer-effect { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#layer-shadow { margin: 0; width: 17px; height: 17px; accent-color: var(--accent); }

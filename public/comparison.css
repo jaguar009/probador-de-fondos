@@ -1,0 +1,83 @@
+#swipe-view {
+  padding: 12px;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+#swipe-view:empty { display: none; }
+.swipe-toolbar, .swipe-toolbar label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: .88rem;
+}
+.swipe-toolbar { justify-content: space-between; max-width: 680px; margin: 0 auto 12px; }
+.swipe-toolbar select {
+  max-width: 100%;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: inherit;
+}
+.swipe-values { color: var(--accent); font-variant-numeric: tabular-nums; }
+.swipe-stage {
+  width: 100%;
+  max-width: 680px;
+  position: relative;
+  margin: auto;
+  overflow: hidden;
+  border-radius: 7px;
+  user-select: none;
+}
+.swipe-stage[data-view="card"], .swipe-stage[data-view="marketplace"] { max-width: 420px; }
+.swipe-stage[data-view="circle"] { max-width: 210px; }
+.swipe-stage canvas { display: block; width: 100%; height: auto; }
+.swipe-stage canvas:first-child {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+.swipe-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  box-shadow: 0 0 3px #000b;
+}
+.swipe-divider::after {
+  content: '‹  ›';
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--surface-deep);
+  box-shadow: 0 1px 5px #0006;
+  font: bold 21px/26px system-ui, sans-serif;
+  text-align: center;
+  white-space: pre;
+}
+/* Align the native thumb's center with the divider at both extremes. */
+.swipe-stage input[type="range"] {
+  position: absolute;
+  inset: 0 auto 0 -22px;
+  width: calc(100% + 44px);
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.swipe-stage input::-webkit-slider-thumb { appearance: none; width: 44px; height: 44px; }
+.swipe-stage input::-moz-range-thumb { width: 44px; height: 44px; border: 0; }
+.swipe-stage:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }

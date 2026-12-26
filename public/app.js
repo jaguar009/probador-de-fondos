@@ -1,5 +1,7 @@
 import { avatarApiOrigin } from './api-config.js';
+import { setupAvatarActions } from './favorites.js';
 import { inspectBackground, matchesBackground } from './image-file.js';
+import { setupWorkspace, reviewFile } from './workspace.js';
 import { setupStudio } from './studio-tools.js';
 import {
   calibrateCirclePlacement,
@@ -20,6 +22,7 @@ const exampleUser = 'Roblox';
 const workspace = document.querySelector('#workspace');
 const avatarForm = document.querySelector('#avatar-form');
 const username = document.querySelector('#username');
+const searchButton = document.querySelector('#search');
 const avatarStatus = document.querySelector('#avatar-status');
 const equippedStatus = document.querySelector('#equipped-status');
 const previewPosition = document.querySelector('#preview-position');
@@ -233,7 +236,11 @@ async function fetchAvatar(name, includeOfficial, signal, { refresh = false } = 
     cache: 'no-store',
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'La búsqueda en Roblox no se completó.');
+  if (!response.ok) {
+    const error = new Error(result.error || 'La búsqueda en Roblox no se completó.');
+    error.code = result.code;
+    throw error;
+  }
 
   const [fullBody, headshot, framedHeadshot, equippedBackground, officialHeadshot, officialHeadshotNoFrame, marketplaceThumbnail] = await Promise.all([
     availableImage(result.fullBody),
@@ -300,32 +307,55 @@ function reportEquippedBackground() {
   }
 }
 
-async function searchAvatar({ refresh = false, retryCount = 0 } = {}) {
-  const requestedUser = username.value.trim().replace(/^@/, '');
+function requestedUsername() {
+  return username.value.trim().replace(/^@/, '');
+}
+
+function cancelAvatarSearch() {
   clearTimeout(avatarRetryTimer);
   avatarRetryTimer = undefined;
   avatarRequest?.abort();
+  avatarRequest = undefined;
+}
+
+function updateSearchControls() {
+  if (avatarRequest) avatarForm.setAttribute('aria-busy', 'true');
+  else avatarForm.removeAttribute('aria-busy');
+  searchButton.disabled = Boolean(avatarRequest);
+  updateAvatarActions();
+}
+
+function retryAvatar(name, retryCount) {
+  avatarRetryTimer = setTimeout(() => {
+    avatarRetryTimer = undefined;
+    if (requestedUsername() === name) {
+      searchAvatar({ requestedUser: name, refresh: true, retryCount: retryCount + 1 });
+    }
+  }, 4000);
+}
+
+async function searchAvatar({ requestedUser = requestedUsername(), refresh = false, retryCount = 0 } = {}) {
+  cancelAvatarSearch();
   if (!/^[A-Za-z0-9_]{1,20}$/.test(requestedUser)) {
-    avatarRequest = undefined;
-    avatarForm.removeAttribute('aria-busy');
-    feedback(avatarStatus, 'Escribe un nombre de usuario válido de Roblox.', 'error');
+    updateSearchControls();
+    feedback(avatarStatus, 'Usa de 1 a 20 letras, números o guiones bajos en el @usuario.', 'error');
     reportEquippedBackground();
     return;
   }
 
   const request = new AbortController();
   avatarRequest = request;
-  avatarForm.setAttribute('aria-busy', 'true');
+  updateSearchControls();
   if (retryCount === 0) {
-    feedback(avatarStatus, `Buscando @${requestedUser}…`);
+    feedback(avatarStatus, `${refresh ? 'Actualizando' : 'Buscando'} @${requestedUser}…`);
     feedback(equippedStatus, 'Consultando el fondo equipado…');
   }
 
   try {
     const result = await fetchAvatar(requestedUser, true, request.signal, { refresh });
-    if (request.signal.aborted) return;
+    if (request.signal.aborted || requestedUsername() !== requestedUser) return;
+    if (avatar?.id !== result.id) circleOverride = { mode: 'auto', level: 0 };
     avatar = result;
-    if (retryCount === 0) circleOverride = { mode: 'auto', level: 0 };
     profileReferences.setKey(equippedKey());
     restoreOriginal();
     username.value = avatar.username;
@@ -336,7 +366,7 @@ async function searchAvatar({ refresh = false, retryCount = 0 } = {}) {
     if (partial) {
       if (retryCount < 2) {
         feedback(avatarStatus, `@${avatar.username} cargado parcialmente. Reintentando en unos segundos…`, 'warning');
-        avatarRetryTimer = setTimeout(() => searchAvatar({ refresh: true, retryCount: retryCount + 1 }), 4000);
+        retryAvatar(avatar.username, retryCount);
       } else {
         feedback(avatarStatus, `@${avatar.username} cargado. Roblox devolvió solo parte de las imágenes.`, 'warning');
       }
@@ -344,14 +374,19 @@ async function searchAvatar({ refresh = false, retryCount = 0 } = {}) {
       feedback(avatarStatus, `@${avatar.username} cargado.`, 'success');
     }
   } catch (error) {
-    if (!request.signal.aborted) {
-      const message = error instanceof TypeError ? 'No se pudo conectar con el servicio de avatares. Intenta de nuevo.' : error.message;
+    if (request.signal.aborted || requestedUsername() !== requestedUser) return;
+    if (error.code === 'avatar_pending' && retryCount < 2) {
+      feedback(avatarStatus, `Roblox está preparando @${requestedUser}. Reintentando en unos segundos…`, 'warning');
+      retryAvatar(requestedUser, retryCount);
+    } else {
+      const message = error instanceof TypeError || error instanceof SyntaxError
+        ? 'No se pudo consultar el servicio de avatares. Intenta de nuevo.' : error.message;
       feedback(avatarStatus, message, 'error');
     }
   } finally {
     if (avatarRequest === request) {
       avatarRequest = undefined;
-      avatarForm.removeAttribute('aria-busy');
+      updateSearchControls();
       reportEquippedBackground();
     }
   }
@@ -365,7 +400,7 @@ function renderBackdrop() {
 
   const background = backgroundMode === 'equipped' ? equipped : currentBackground;
   const url = backgroundMode === 'file' ? background?.url ?? exampleBackground : backgroundMode === 'equipped' ? background?.url : null;
-  if (url && background) workspace.style.setProperty('--image-ratio', background.width / background.height);
+  if (url && background && backgroundMode === 'equipped') workspace.style.setProperty('--image-ratio', background.image.naturalWidth / background.image.naturalHeight);
   else workspace.style.removeProperty('--image-ratio');
   const preview = backgroundMode === 'equipped' && !original
     && avatar?.equippedBackgroundVariant === 'preview' && equipped;
@@ -503,7 +538,7 @@ function showFileDetails(background) {
   fileDetails.hidden = messages.length === 0;
 }
 
-async function loadFile(file) {
+async function loadFile(file, restoring = false) {
   if (!file) return;
   const selection = ++fileSelection;
   feedback(fileStatus, 'Revisando el archivo…');
@@ -524,24 +559,31 @@ async function loadFile(file) {
     const warning = background.problems.length > 0;
     feedback(fileStatus, fileSummary(background), warning ? 'warning' : 'success');
     showFileDetails(background);
+    reviewFile(background);
     resetFile.hidden = false;
+    if (!restoring) studio.fileChanged();
   } catch (error) {
     if (selection === fileSelection) feedback(fileStatus, error.message, 'error');
+    if (restoring) throw error;
   } finally {
     if (selection === fileSelection) dropzone.removeAttribute('aria-busy');
   }
 }
 
-function resetBackdrop() {
+function resetBackdrop(restoring = false) {
   fileSelection++;
   setLocalBackground(undefined);
   fileDetails.hidden = true;
   fileName.textContent = 'Fondo de ejemplo';
   fileAction.textContent = 'Seleccionar imagen';
-  feedback(fileStatus, 'Tus archivos se procesan en este navegador.');
+  feedback(fileStatus, 'Tu diseño se guarda solo en este navegador.');
   dropzone.removeAttribute('aria-busy');
   resetFile.hidden = true;
-  dropzone.focus({ preventScroll: true });
+  reviewFile(null);
+  if (!restoring) {
+    studio.fileChanged();
+    dropzone.focus({ preventScroll: true });
+  }
 }
 
 function setDevice(device) {
@@ -570,7 +612,7 @@ const studio = setupStudio(() => {
     showAvatar: showAvatar.checked,
     showFrame: showFrame.checked,
   };
-}, fetchAvatar);
+}, fetchAvatar, file => file ? loadFile(file, true) : resetBackdrop(true));
 
 const profileReferences = setupProfileReference({
   onSave(reference, { restored } = {}) {
@@ -586,9 +628,26 @@ const profileReferences = setupProfileReference({
   },
 });
 
+const updateAvatarActions = setupAvatarActions(document.querySelector('#avatar-actions'), {
+  getState: () => ({ requested: requestedUsername(), loaded: avatar?.username, busy: Boolean(avatarRequest) }),
+  select(name) {
+    username.value = name;
+    searchAvatar();
+  },
+  refresh: () => searchAvatar({ refresh: true }),
+  notify: (message, tone) => feedback(avatarStatus, message, tone),
+});
+username.addEventListener('input', () => {
+  const wasSearching = Boolean(avatarRequest);
+  cancelAvatarSearch();
+  updateSearchControls();
+  const message = avatar ? `En la vista se muestra @${avatar.username}.` : 'Escribe un @usuario y pulsa Buscar.';
+  if (avatarStatus.textContent !== message) feedback(avatarStatus, message);
+  if (wasSearching) reportEquippedBackground();
+});
 avatarForm.addEventListener('submit', event => {
   event.preventDefault();
-  searchAvatar({ refresh: true });
+  searchAvatar();
 });
 for (const mode of backgroundModes) {
   mode.addEventListener('change', () => {
@@ -662,10 +721,19 @@ window.addEventListener('dragover', event => {
 window.addEventListener('drop', event => {
   if (event.dataTransfer.files.length) event.preventDefault();
 });
-resetFile.addEventListener('click', resetBackdrop);
+resetFile.addEventListener('click', () => resetBackdrop());
 const initialUsername = initialView.get('usuario');
 if (initialUsername && /^[A-Za-z0-9_]{1,20}$/.test(initialUsername)) username.value = initialUsername;
-searchAvatar();
+setupWorkspace();
+async function start() {
+  const studioArea = document.querySelector('main');
+  studioArea.inert = true;
+  await studio.start();
+  studioArea.inert = false;
+  if (initialView.get('fondo') === 'actual') backgroundMode = 'equipped';
+  searchAvatar();
+}
+start();
 
 async function copyText(text) {
   if (navigator.clipboard?.writeText) {

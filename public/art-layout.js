@@ -275,11 +275,10 @@ export function equippedPortrait(avatar, showFrame) {
 }
 
 export function fittedCanvas(source, edge = 960) {
-  const scale = edge / Math.max(source.naturalWidth, source.naturalHeight);
-  return {
-    width: Math.max(1, Math.round(source.naturalWidth * scale)),
-    height: Math.max(1, Math.round(source.naturalHeight * scale)),
-  };
+  const width = source.naturalWidth || source.width;
+  const height = source.naturalHeight || source.height;
+  const scale = edge / Math.max(width, height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
 export function viewHeight(view, device, width) {
@@ -457,7 +456,7 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
         ? opts.circlePlacement
         : resolveCirclePlacement(avatar))
       : undefined;
-    const crop = cropWindow(view, device, width, height, source.naturalWidth / source.naturalHeight, coverage, desktopPreviewOffset, circleForAvatar);
+    const crop = cropWindow(view, device, width, height, (source.naturalWidth || source.width) / (source.naturalHeight || source.height), coverage, desktopPreviewOffset, circleForAvatar);
     const artWidth = width / crop.w;
     const artHeight = height / crop.h;
     const artTop = -crop.y * artHeight;
@@ -509,13 +508,23 @@ export function drawScene(ctx, view, device, x, y, width, height, source, avatar
   ctx.restore();
 }
 
-export function drawSourceMap(canvas, source, avatar, device, silhouette, text, circleOverride) {
+export function drawSourceMap(canvas, source, avatar, device, silhouette, text, circleOverride, safeZone = false) {
   const { width, height } = fittedCanvas(source);
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(source, 0, 0, width, height);
   drawLettering(ctx, width, height, text);
+
+  // Dim everything except the intersection of all four crop paths.
+  const mask = safeZone && document.createElement('canvas');
+  if (mask) {
+    mask.width = width;
+    mask.height = height;
+    const shade = mask.getContext('2d');
+    shade.fillStyle = 'rgba(4,8,16,.72)';
+    shade.fillRect(0, 0, width, height);
+  }
 
   for (const view of views) {
     const sceneHeight = viewHeight(view.id, device, width);
@@ -536,14 +545,19 @@ export function drawSourceMap(canvas, source, avatar, device, silhouette, text, 
         ctx.drawImage(mask, rect.x + box.x * scale, rect.y + box.y * scale);
       }
     }
+    const path = new Path2D();
+    if (view.id === 'circle') {
+      path.ellipse(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, rect.h / 2, 0, 0, Math.PI * 2);
+    } else {
+      path.rect(rect.x, rect.y, rect.w, rect.h);
+    }
+    if (mask) mask.getContext('2d').clip(path);
     ctx.strokeStyle = view.color;
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    if (view.id === 'circle') {
-      ctx.ellipse(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, rect.h / 2, 0, 0, Math.PI * 2);
-    } else {
-      ctx.rect(rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3);
-    }
-    ctx.stroke();
+    ctx.stroke(path);
+  }
+  if (mask) {
+    mask.getContext('2d').clearRect(0, 0, width, height);
+    ctx.drawImage(mask, 0, 0);
   }
 }
