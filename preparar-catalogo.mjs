@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const raiz = fileURLToPath(new URL('.', import.meta.url));
 const categorias = ['Anime', 'Sanrio', 'Animales', 'Música', 'Naturaleza', 'Fantasía', 'Oscuros',
-  'Pastel', 'Memes', 'Estilo', 'Cine y TV', 'Autos', 'Festivos', 'Gaming'];
+  'Pastel', 'Memes', 'Estilo', 'Cine y TV', 'Autos', 'Festivos', 'Gaming', 'Retro'];
 const nombres = new Map(categorias.flatMap(c => [[c, c], [c.normalize('NFD').replace(/\p{M}/gu, ''), c]]));
 const fondos = new Map();
 

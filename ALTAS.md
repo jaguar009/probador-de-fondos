@@ -6,6 +6,8 @@
 2. Abre [las categorías de FondoClub](https://github.com/jaguar009/probador-de-fondos/tree/main/public/catalogo/nuevos). Elige la categoría correspondiente y usa **Add file → Upload files**. Sube únicamente los WebP protegidos que generó el preparador.
 3. Confirma los cambios en `main`. Tras [la publicación de Pages](https://github.com/jaguar009/probador-de-fondos/actions/workflows/pages.yml), visita [el catálogo](https://jaguar009.github.io/probador-de-fondos/catalogo/) y revisa ambas vistas.
 
+Para fondos de estilo retro, usa la carpeta [Retro](https://github.com/jaguar009/probador-de-fondos/tree/main/public/catalogo/nuevos/Retro). Puedes comprobarlos en el [filtro Retro del catálogo](https://jaguar009.github.io/probador-de-fondos/catalogo/?categoria=Retro).
+
 El archivo `Anime/luna-azul.webp` se mostrará como **Luna azul** en **Novedades**. Puedes añadir un nivel de subcarpeta para crear una colección.
 
 La publicación valida las dimensiones y el identificador de las vistas nuevas. La validación se ejecuta después del envío a GitHub y solo controla qué archivos pasan a Pages. Comprueba siempre el recorte antes de subirlo. Se pueden copiar las previsualizaciones públicas.

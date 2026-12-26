@@ -7,7 +7,7 @@ all('[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon))
 const clean=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('fc-'+k))??d}catch{return d}}
 const store=(k,d)=>{try{localStorage.setItem('fc-'+k,JSON.stringify(d))}catch{}}
-const cats=[['Todos','grid-2x2'],['Anime','headphones','#982da9'],['Sanrio','bow','#f20862'],['Animales','paw-print','#f36a07'],['Música','music','#fb146a'],['Naturaleza','leaf','#28af38'],['Fantasía','star','#ad47ec'],['Oscuros','moon','#660a8b'],['Pastel','heart','#ff5ba2'],['Memes','laugh','#d68d00'],['Estilo','gem','#428be0'],['Cine y TV','clapperboard','#ec526a'],['Autos','car-front','#144fc1'],['Festivos','snowflake','#00a0bd'],['Gaming','gamepad-2','#5c32cc']]
+const cats=[['Todos','grid-2x2'],['Retro','cassette-tape','#d45240'],['Anime','headphones','#982da9'],['Sanrio','bow','#f20862'],['Animales','paw-print','#f36a07'],['Música','music','#fb146a'],['Naturaleza','leaf','#28af38'],['Fantasía','star','#ad47ec'],['Oscuros','moon','#660a8b'],['Pastel','heart','#ff5ba2'],['Memes','laugh','#d68d00'],['Estilo','gem','#428be0'],['Cine y TV','clapperboard','#ec526a'],['Autos','car-front','#144fc1'],['Festivos','snowflake','#00a0bd'],['Gaming','gamepad-2','#5c32cc']]
 const byId=new Map(), items=[...(window.NUEVOS||[]).map((v,i)=>({...v,rank:90000-i})),...window.FONDOS]
 const collections=[...new Set(items.map(v=>v.collection))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}))
 for(const v of items){byId.set(v.id,v);v.index=clean([v.title,v.sub,v.collection,...v.tags,...v.categories].join(' '))}
@@ -17,6 +17,8 @@ const strip=v=>v.src||preview(v,'perfil')
 const cap=v=>[v.collection.replace(/^\d+ · /,''),v.sub].filter(Boolean).join(' · ')
 const modeName={pc:'PC',movil:'Móvil'}
 const s={cat:'Todos',mode:matchMedia('(max-width:650px)').matches?'movil':'pc',query:'',likes:false,sort:'curated',collection:''}
+const requestedCategory=new URLSearchParams(location.search).get('categoria')
+if(requestedCategory)s.cat=cats.find(([name])=>clean(name)===clean(requestedCategory))?.[0]||'Todos'
 let results=[], current=null, person=null, demo=null, noticeTimer, lookup, cursor=0, wasOpened=false
 function toast(message){
  clearTimeout(noticeTimer);const n=$('notice');($('detail').open?$('detail'):document.body).append(n)
@@ -113,6 +115,12 @@ function refresh(){
  lazy.disconnect();views.forEach((slot,i)=>paint(slot,i<8))
 }
 function render(){
+ if(location.protocol!=='file:'){
+  const url=new URL(location.href)
+  if(s.cat==='Todos')url.searchParams.delete('categoria')
+  else url.searchParams.set('categoria',s.cat)
+  if(url.href!==location.href)history.replaceState(history.state,'',url)
+ }
  const words=clean(s.query).split(' ').filter(Boolean)
  results=items.filter(v=>(!s.likes||liked.has(v.id))&&(s.cat==='Todos'||v.categories.includes(s.cat))&&(!s.collection||v.collection===s.collection)&&words.every(w=>v.index.includes(w)))
  if(s.sort!=='curated')results.sort((a,b)=>s.sort==='az'?a.title.localeCompare(b.title,'es'):s.sort==='recent'?b.rank-a.rank:a.rank-b.rank)
