@@ -41,6 +41,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/configure-pages@v5
       - name: Preparar archivos para Pages
         env:
@@ -64,11 +66,13 @@ jobs:
             });
             writeFileSync(path, versioned);
           }
+          const catalog = 'public/catalogo/index.html';
+          const html = readFileSync(catalog, 'utf8');
+          writeFileSync(catalog, html.replace(/(\b(?:src|href)=)(['"])((?:\.\/)?[\w/-]+\.(?:js|css))(?:\?[^'"]*)?\2/g,
+            (_, attr, quote, url) => attr + quote + url + '?v=' + version + quote));
           NODE
       - name: Preparar novedades del catálogo
-        run: |
-          node preparar-catalogo.mjs
-          sed -i "s/nuevos.js/nuevos.js?v=$GITHUB_SHA/g" public/catalogo/index.html
+        run: node preparar-catalogo.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public

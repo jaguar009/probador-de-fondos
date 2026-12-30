@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="estilos.css?perfil=2">
 <link rel="stylesheet" href="avatar.css?perfil=2">
 <script defer src="datos.js?retro=20"></script><script defer src="nuevos.js"></script><script defer src="iconos.js?retro=20"></script>
-<script defer src="avatar.js?perfil=2"></script><script defer src="app.js?retro=20"></script>
+<script defer src="avatar.js?perfil=2"></script><script defer src="likes.js"></script><script defer src="app.js"></script>
 </head>
 <body>
 <header class="bar"><div class="wrap top">
@@ -32,6 +32,7 @@
 <div class="toolbar">
 <div class="heading"><h2 id="heading">Explorar fondos</h2><span id="count" aria-live="polite"></span></div>
 <div class="tools"><div class="switch" id="modes" role="group" aria-label="Vista de los fondos"><button data-mode="pc" aria-pressed="false"><i data-icon="monitor"></i>PC</button><button data-mode="movil" aria-pressed="false"><i data-icon="smartphone"></i>Móvil</button></div><span class="line"></span>
+<button id="popular" class="outline" aria-pressed="false"><span aria-hidden="true">🔥</span>Más populares</button>
 <button id="filters" class="outline"><i data-icon="sliders-horizontal"></i>Filtros</button></div>
 </div>
 <div class="cats"><button id="backcat" class="circle" aria-label="Categorías anteriores" hidden><i data-icon="arrow-left"></i></button><div id="categories" role="group" aria-label="Categorías"></div><button id="morecat" class="circle" aria-label="Más categorías"><i data-icon="arrow-right"></i></button></div>
@@ -48,7 +49,7 @@
 <form id="filter-form"><div class="poprow"><h2 id="settings-title">Filtros</h2><button type="button" aria-label="Cerrar filtros" class="circle" data-close><i data-icon="x"></i></button></div>
 <label>Categoría<select id="filter-cat"></select></label>
 <label>Colección<select id="collection"></select></label>
-<label>Orden<select id="sort"><option value="curated">Selección de FondoClub</option><option value="recent">Más recientes</option><option value="old">Más antiguos</option><option value="az">Nombre de A a Z</option></select></label>
+<label>Orden<select id="sort"><option value="curated">Selección de FondoClub</option><option value="popular">Más likes</option><option value="recent">Más recientes</option><option value="old">Más antiguos</option><option value="az">Nombre de A a Z</option></select></label>
 <div class="formactions"><button type="button" id="clearfilters">Restablecer</button><button type="submit" class="dark">Aplicar filtros</button></div>
 </form></dialog>
 <dialog id="user" class="popup" aria-labelledby="user-title">

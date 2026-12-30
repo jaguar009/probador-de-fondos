@@ -8,9 +8,13 @@ const clean=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLower
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('fc-'+k))??d}catch{return d}}
 const store=(k,d)=>{try{localStorage.setItem('fc-'+k,JSON.stringify(d))}catch{}}
 const cats=[['Todos','grid-2x2'],['Retro','cassette-tape','#d45240'],['Anime','headphones','#982da9'],['Sanrio','bow','#f20862'],['Animales','paw-print','#f36a07'],['Música','music','#fb146a'],['Naturaleza','leaf','#28af38'],['Fantasía','star','#ad47ec'],['Oscuros','moon','#660a8b'],['Pastel','heart','#ff5ba2'],['Memes','laugh','#d68d00'],['Estilo','gem','#428be0'],['Cine y TV','clapperboard','#ec526a'],['Autos','car-front','#144fc1'],['Festivos','snowflake','#00a0bd'],['Gaming','gamepad-2','#5c32cc']]
-const byId=new Map(), items=[...(window.NUEVOS||[]).map((v,i)=>({...v,rank:90000-i})),...window.FONDOS]
+const byId=new Map(), items=[...(window.NUEVOS||[]).map((v,i)=>({...v,rank:v.rank??90000-i})),...window.FONDOS]
 const collections=[...new Set(items.map(v=>v.collection))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}))
-for(const v of items){byId.set(v.id,v);v.index=clean([v.title,v.sub,v.collection,...v.tags,...v.categories].join(' '))}
+for(const [order,v] of items.entries()){
+ byId.set(v.id,v)
+ v.order=order
+ v.index=clean([v.title,v.sub,v.collection,...v.tags,...v.categories].join(' '))
+}
 const liked=new Set(load('likes',[]).filter(k=>byId.has(k)))
 const preview=(v,m)=>'imagenes/'+m+'/'+v.id+'.webp'
 const strip=v=>v.src||preview(v,'perfil')
@@ -21,7 +25,7 @@ const requestedCategory=new URLSearchParams(location.search).get('categoria')
 if(requestedCategory)s.cat=cats.find(([name])=>clean(name)===clean(requestedCategory))?.[0]||'Todos'
 let results=[], current=null, person=null, demo=null, noticeTimer, lookup, cursor=0, wasOpened=false
 function toast(message){
- clearTimeout(noticeTimer);const n=$('notice');($('detail').open?$('detail'):document.body).append(n)
+ clearTimeout(noticeTimer);const n=$('notice');($('zoom').open?$('zoom'):$('detail').open?$('detail'):document.body).append(n)
  n.textContent=message;n.hidden=false;noticeTimer=setTimeout(()=>n.hidden=true,3000)
 }
 function toggleLike(id){
@@ -35,6 +39,37 @@ function buttons(){
   let saved=liked.has(btn.dataset.like)
   btn.setAttribute('aria-pressed',saved);btn.setAttribute('aria-label',(saved?'Quitar de favoritos · ':'Guardar en favoritos · ')+byId.get(btn.dataset.like).title)
  }
+}
+const votes=window.publicLikes?.({byId,toast,update:refreshVotes})??{
+ count:()=>0,button:()=>'',sync(){},start(){},refresh(){}
+}
+if(!window.publicLikes){
+ $('popular').hidden=true
+ $('sort').querySelector('[value=popular]').disabled=true
+}
+const medalNames=['Oro','Plata','Bronce']
+function medal(v,i){
+ if(s.sort!=='popular'||i>2||!votes.count(v.id))return ''
+ return '<span class="medal place-'+(i+1)+'" aria-label="'+medalNames[i]+'" role="img">'+(i+1)+'</span>'
+}
+function sortResults(){
+ if(s.sort==='popular')results.sort((a,b)=>votes.count(b.id)-votes.count(a.id)||a.order-b.order)
+ else if(s.sort!=='curated')results.sort((a,b)=>s.sort==='az'?a.title.localeCompare(b.title,'es'):s.sort==='recent'?b.rank-a.rank:a.rank-b.rank)
+}
+// Al actualizar la clasificación se conservan las imágenes y las vistas del avatar.
+function refreshVotes(){
+ votes.sync()
+ if(s.sort!=='popular')return
+ const cards=$('cards'),focused=document.activeElement
+ const nodes=new Map(results.map((v,i)=>[v.id,cards.children[i]]))
+ sortResults()
+ for(const badge of all('.medal'))badge.remove()
+ results.forEach((v,i)=>{
+  const card=nodes.get(v.id)
+  if(cards.children[i]!==card)cards.insertBefore(card,cards.children[i])
+  if(i<3)card.insertAdjacentHTML('beforeend',medal(v,i))
+ })
+ if(cards.contains(focused)&&document.activeElement!==focused)focused.focus({preventScroll:true})
 }
 const featured=[
  [146,'Dos pequeños astronautas en un cielo de chicle.','#a6084b','169%','69%','-57%','182%','68%'],
@@ -82,6 +117,11 @@ function reset(likes=false){
 $('explore').onclick=$('reset').onclick=()=>reset()
 $('home').onclick=e=>{e.preventDefault();reset();pick(0)}
 $('likes').onclick=()=>reset(!s.likes)
+$('popular').onclick=()=>{
+ s.sort=s.sort==='popular'?'curated':'popular'
+ render()
+ if(s.sort==='popular')votes.refresh()
+}
 const jump=document.createElement('button')
 jump.innerHTML=icon('arrow-up');jump.id='jump';jump.setAttribute('aria-label','Volver a los filtros');jump.className='circle';jump.hidden=true
 document.body.append(jump)
@@ -123,29 +163,32 @@ function render(){
  }
  const words=clean(s.query).split(' ').filter(Boolean)
  results=items.filter(v=>(!s.likes||liked.has(v.id))&&(s.cat==='Todos'||v.categories.includes(s.cat))&&(!s.collection||v.collection===s.collection)&&words.every(w=>v.index.includes(w)))
- if(s.sort!=='curated')results.sort((a,b)=>s.sort==='az'?a.title.localeCompare(b.title,'es'):s.sort==='recent'?b.rank-a.rank:a.rank-b.rank)
+ sortResults()
  $('spot').hidden=!!(s.likes||s.query||s.collection||s.cat!=='Todos'||person)
  $('heading').textContent=s.likes?'Mis favoritos':s.query?'Resultados':s.cat==='Todos'?'Explorar fondos':s.cat
  $('count').textContent=results.length
  $('likes').setAttribute('aria-pressed',s.likes);$('explore').setAttribute('aria-pressed',!s.likes)
  all('#modes button').forEach(b=>b.setAttribute('aria-pressed',s.mode===b.dataset.mode))
  all('#categories button').forEach(b=>b.setAttribute('aria-pressed',s.cat===b.dataset.cat))
- $('filters').dataset.applied=!!(s.collection||s.sort!=='curated')
+ $('popular').setAttribute('aria-pressed',s.sort==='popular')
+ $('sort').value=s.sort
+ const showSort=s.sort!=='curated'&&s.sort!=='popular'
+ $('filters').dataset.applied=!!(s.collection||showSort)
  const chip=(key,value)=>'<button data-remove="'+key+'">'+text(value)+icon('x')+'</button>'
  let a='<button class="accent" data-me>'+icon('user-round')+(person?'@'+text(person.nombre):'Probar con mi avatar')+'</button>'
  if(s.collection)a+=chip('collection',s.collection)
- if(s.sort!=='curated')a+=chip('sort',$('sort').selectedOptions[0].text)
- if(s.cat!=='Todos'||s.query||s.collection||s.sort!=='curated')a+='<button class="under" id="clear">Limpiar filtros</button>'
+ if(showSort)a+=chip('sort',$('sort').selectedOptions[0].text)
+ if(s.cat!=='Todos'||s.query||s.collection||showSort)a+='<button class="under" id="clear">Limpiar filtros</button>'
  $('active').innerHTML=a;$('active').hidden=!a
  $('cards').dataset.mode=s.mode
- $('cards').innerHTML=results.map(v=>'<article class="item"><a class="itemlink" href="#fondo/'+v.id+'" data-open="'+v.id+'">'+frame(v,s.mode,true)+'<div class="caption"><h3>'+text(v.title)+'</h3><p>'+text(cap(v))+'</p></div></a><button class="save" data-like="'+v.id+'">'+icon('heart')+'</button></article>').join('')
+ $('cards').innerHTML=results.map((v,i)=>'<article class="item"><a class="itemlink" href="#fondo/'+v.id+'" data-open="'+v.id+'">'+frame(v,s.mode,true)+'<div class="caption"><h3>'+text(v.title)+'</h3><p>'+text(cap(v))+'</p></div></a><button class="save" data-like="'+v.id+'">'+icon('heart')+'</button>'+votes.button(v.id)+medal(v,i)+'</article>').join('')
  $('empty').hidden=!!results.length
  if(!results.length){
   const emptyLikes=s.likes&&!liked.size
   $('empty').querySelector('h3').textContent=emptyLikes?'Guarda tus fondos favoritos':'No encontramos fondos'
   $('empty').querySelector('p').textContent=emptyLikes?'Toca el corazón de un fondo para guardarlo en este navegador.':'Prueba con otro nombre o quita algún filtro.'
  }
- buttons();refresh();requestAnimationFrame(catButtons)
+ buttons();votes.sync();refresh();requestAnimationFrame(catButtons)
 }
 $('active').onclick=e=>{
  const b=e.target.closest('button');if(!b)return
@@ -164,11 +207,11 @@ function detailContent(){
  const v=current, pair=byId.get(v.pair)
  detail.innerHTML='<div class="poprow"><div class="d-text"><h2 id="detail-title">'+text(v.title)+'</h2><p>'+text(cap(v))+'</p></div>'+
  '<div class="d-actions"><button data-like="'+v.id+'">'+icon('heart')+'</button><button aria-label="Copiar enlace" data-share>'+icon('link-2')+'</button><button data-close aria-label="Cerrar fondo" autofocus>'+icon('x')+'</button></div></div>'+
- '<div class="personbar"><button class="smalluser" data-me>'+(person?'<img crossorigin="anonymous" src="'+text(person.retrato)+'" alt=""><span>@'+text(person.nombre)+'</span>':icon('user-round')+'Probar con mi avatar')+'</button>'+
+ '<div class="personbar">'+votes.button(v.id)+'<button class="smalluser" data-me>'+(person?'<img crossorigin="anonymous" src="'+text(person.retrato)+'" alt=""><span>@'+text(person.nombre)+'</span>':icon('user-round')+'Probar con mi avatar')+'</button>'+
  (pair?'<button class="duo" data-pair>Ver '+pair.sub.toLowerCase()+'</button>':'')+'</div>'+
  '<div class="mockups">'+['pc','movil'].map(m=>'<button class="preview '+(m==='movil'?'m':'')+'" data-zoom="'+m+'" aria-label="Ampliar perfil de '+modeName[m]+'"><span class="viewtitle">'+icon(m==='pc'?'monitor':'smartphone')+modeName[m]+'</span>'+frame(v,m)+'<span class="expand">'+icon('maximize-2')+'</span></button>').join('')+'</div>'
  detail.insertAdjacentHTML('beforeend','<div class="paging"><button data-step="-1" aria-label="Fondo anterior">'+icon('chevron-left')+'Anterior</button><span>Vista previa</span><button data-step="1" aria-label="Fondo siguiente">Siguiente'+icon('chevron-right')+'</button></div>')
- all('#detail .frame').forEach(n=>paint(n,true));buttons()
+ all('#detail .frame').forEach(n=>paint(n,true));buttons();votes.sync(detail)
  document.title=v.title+' · FondoClub'
 }
 function openItem(id,viaUrl=false){
@@ -199,9 +242,11 @@ detail.addEventListener('close',()=>{
 })
 function enlarge(m){
  if(!['pc','movil'].includes(m))return
- zoom.innerHTML=frame(current,m)+'<button class="circle" aria-label="Cerrar ampliación" data-close>'+icon('x')+'</button>'
+ zoom.innerHTML=frame(current,m)+'<button class="circle" aria-label="Cerrar ampliación" data-close>'+icon('x')+'</button>'+votes.button(current.id)
+ votes.sync(zoom)
  paint(zoom.querySelector('.frame'),true);zoom.showModal()
 }
+zoom.addEventListener('close',()=>{if(zoom.contains($('notice')))document.body.append($('notice'))})
 for(const d of all('dialog'))d.addEventListener('click',e=>{
  if(e.target.closest('[data-close]'))d.close()
  else if(e.target===d){
@@ -263,7 +308,7 @@ $('user-form').onsubmit=async e=>{
 for(const eventName of ['contextmenu','dragstart'])document.addEventListener(eventName,e=>{
  if(e.target.closest('.frame,#cover,#spot,.preview,.itemlink img'))e.preventDefault()
 })
-render();route()
+render();route();votes.start()
 if(window.NUEVOS?.length){
  Avatares.buscar('jaguar009ix').then(p=>{demo=p;if(!person){refresh();if(detail.open&&current.src)detailContent()}}).catch(()=>{})
 }

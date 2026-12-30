@@ -6,7 +6,7 @@
   "description": "Probador de fondos UGC para Roblox con API en Cloudflare Workers y servidor MCP remoto",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check worker.mjs && node --check server.mjs && node --check avatar-api.mjs && node --check mcp-server.mjs",
+    "check": "node --check worker.mjs && node --check server.mjs && node --check avatar-api.mjs && node --check mcp-server.mjs && node --check likes/worker.mjs && node --check public/catalogo/likes.js && node --check public/catalogo/app.js && node --check preparar-catalogo.mjs",
     "test": "node --test tests/*.test.mjs && node tests/browser.mjs",
     "types": "npx wrangler@4 types",
     "deploy": "npx wrangler@4 deploy"

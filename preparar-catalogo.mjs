@@ -1,4 +1,5 @@
 // Antes de subir public/ a Pages, ejecutar con Node.js 22.
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +10,23 @@ const categorias = ['Anime', 'Sanrio', 'Animales', 'Música', 'Naturaleza', 'Fan
   'Pastel', 'Memes', 'Estilo', 'Cine y TV', 'Autos', 'Festivos', 'Gaming', 'Retro'];
 const nombres = new Map(categorias.flatMap(c => [[c, c], [c.normalize('NFD').replace(/\p{M}/gu, ''), c]]));
 const fondos = new Map();
+
+// El historial de GitHub ordena del commit más nuevo al más antiguo. Guardamos
+// la primera aparición del contenido, aunque cambie de nombre o categoría.
+function fechasDeAlta() {
+  const fechas = new Map();
+  if (!lstatSync(join(raiz, '.git'), { throwIfNoEntry: false })) return fechas;
+  const historial = execFileSync('git', ['log', '--format=%ct', '--raw', '--no-abbrev',
+    '--no-renames', '--diff-filter=AM', '--', 'public/catalogo/nuevos'],
+    { cwd: raiz, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  let fecha;
+  for (const linea of historial.split('\n')) {
+    if (/^\d+$/.test(linea)) fecha = Number(linea);
+    if (linea.startsWith(':')) fechas.set(linea.split(' ')[3], fecha);
+  }
+  return fechas;
+}
+const fechas = fechasDeAlta();
 
 // Solo se sirven recortes ya preparados localmente. No se aceptan fotos completas.
 const MAX_BYTES = 500000
@@ -23,7 +41,7 @@ const visible = s => s.normalize('NFC').replace(/[-_\s]+/gu, ' ').trim();
 const codificar = s => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 const aviso = (ruta, motivo) => console.warn('Catálogo: se omite', JSON.stringify(ruta), '—', motivo);
 
-function agregar(ruta, partes, tamano) {
+function agregar(ruta, partes, { size: tamano, mtimeMs }) {
   const archivo = partes.at(-1), ext = /\.(webp)$/i.exec(archivo);
   if (!ext) return;
   if (!tamano || tamano > MAX_BYTES) return aviso(archivo, 'archivo vacío o mayor de 500 kB');
@@ -33,12 +51,15 @@ function agregar(ruta, partes, tamano) {
   if (!imagen(bytes)) return aviso(archivo, 'formato o dimensiones no válidos');
   const id = 'n-' + createHash('sha256').update(bytes).digest('hex').slice(0, 32);
   if (fondos.has(id)) return aviso(archivo, 'imagen duplicada');
+  // Git identifica sus blobs con esta cabecera. La mtime solo se usa en copias locales sin historial.
+  const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+  const rank = fechas.get(blob) ?? Math.floor(mtimeMs / 1000);
   const title = nombre[0].toLocaleUpperCase('es') + nombre.slice(1);
   const collection = (partes.length === 3 && visible(partes[1])) || 'Novedades';
   const categoria = nombres.get(partes[0].normalize('NFC'));
   const tags = [...new Set([categoria, collection, ...title.split(' ')])];
   const src = './nuevos/' + partes.map(codificar).join('/');
-  fondos.set(id, { id, title, tags, collection, categories: [categoria], src });
+  fondos.set(id, { id, title, tags, collection, categories: [categoria], src, rank });
 }
 
 // Solo categorías conocidas y, dentro de ellas, como máximo un nivel de colección.
@@ -51,7 +72,7 @@ function recorrer(directorio, partes = []) {
       const info = lstatSync(ruta);
       if (info.isSymbolicLink()) continue;
       if (info.isDirectory() && partes.length < 2) recorrer(ruta, siguiente);
-      else if (info.isFile() && partes.length) agregar(ruta, siguiente, info.size);
+      else if (info.isFile() && partes.length) agregar(ruta, siguiente, info);
     } catch (error) {
       aviso(siguiente.join('/'), error.code || 'no se pudo leer');
     }
@@ -63,6 +84,18 @@ function carpetaSegura(ruta, crear = false) {
   if (!info && crear) mkdirSync(ruta);
   else if (info && !info.isDirectory()) throw new Error('La ruta no es un directorio seguro: ' + ruta);
   return Boolean(info || crear);
+}
+
+// Reemplazo atómico para no seguir enlaces ni dejar archivos parciales.
+function publicar(catalogo, nombre, contenido) {
+  const temporal = join(catalogo, '.catalogo-' + randomUUID());
+  writeFileSync(temporal, contenido, { flag: 'wx' });
+  try {
+    renameSync(temporal, join(catalogo, nombre));
+  } catch (error) {
+    unlinkSync(temporal);
+    throw error;
+  }
 }
 
 try {
@@ -88,16 +121,17 @@ try {
   } catch (error) {
     aviso('nuevos', error.code || error.message);
   }
-  // Reemplazo atómico para no seguir un enlace en nuevos.js ni dejar un archivo parcial.
-  const temporal = join(catalogo, '.nuevos-' + randomUUID());
-  const json = JSON.stringify([...fondos.values()], null, 2).replace(/</g, '\\u003c');
-  writeFileSync(temporal, 'window.NUEVOS = ' + json + ';\n', { flag: 'wx' });
-  try {
-    renameSync(temporal, join(catalogo, 'nuevos.js'));
-  } catch (error) {
-    unlinkSync(temporal);
-    throw error;
+  // El Worker solo admite los identificadores del catálogo publicado.
+  const datos = readFileSync(join(catalogo, 'datos.js'), 'utf8');
+  const base = JSON.parse(datos.replace(/^\s*window\.FONDOS\s*=\s*/, '').replace(/;\s*$/, ''));
+  const ids = [...base.map(v => v.id), ...fondos.keys()];
+  if (!ids.length || ids.some(id => typeof id !== 'string' || !/^(?:[a-f0-9]{10}|n-[a-f0-9]{32})$/.test(id))
+      || new Set(ids).size !== ids.length) {
+    throw new Error('Identificadores del catálogo inválidos o repetidos.');
   }
+  const json = JSON.stringify([...fondos.values()], null, 2).replace(/</g, '\\u003c');
+  publicar(catalogo, 'nuevos.js', 'window.NUEVOS = ' + json + ';\n');
+  publicar(catalogo, 'ids.json', JSON.stringify(ids) + '\n');
   console.log('Fondos nuevos en el catálogo:', fondos.size);
 } catch (error) {
   console.error('Publicación detenida.', error.message);process.exitCode=1;

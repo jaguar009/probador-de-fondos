@@ -10,4 +10,6 @@ Para fondos de estilo retro, usa la carpeta [Retro](https://github.com/jaguar009
 
 El archivo `Anime/luna-azul.webp` se mostrará como **Luna azul** en **Novedades**. Puedes añadir un nivel de subcarpeta para crear una colección.
 
+Cada publicación actualiza automáticamente la lista de fondos que admiten likes. Los fondos nuevos comienzan con cero votos. Puedes renombrar un WebP o cambiarlo de categoría sin perder votos ni alterar su fecha de alta. Si cambias el contenido del archivo, se genera un identificador nuevo.
+
 La publicación valida las dimensiones y el identificador de las vistas nuevas. La validación se ejecuta después del envío a GitHub y solo controla qué archivos pasan a Pages. Comprueba siempre el recorte antes de subirlo. Se pueden copiar las previsualizaciones públicas.
