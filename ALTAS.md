@@ -13,3 +13,7 @@ El archivo `Anime/luna-azul.webp` se mostrará como **Luna azul** en **Novedades
 Cada publicación actualiza automáticamente la lista de fondos que admiten likes. Los fondos nuevos comienzan con cero votos. Puedes renombrar un WebP o cambiarlo de categoría sin perder votos ni alterar su fecha de alta. Si cambias el contenido del archivo, se genera un identificador nuevo.
 
 La publicación valida las dimensiones y el identificador de las vistas nuevas. La validación se ejecuta después del envío a GitHub y solo controla qué archivos pasan a Pages. Comprueba siempre el recorte antes de subirlo. Se pueden copiar las previsualizaciones públicas.
+
+## Fondos con dos composiciones
+
+Para una composición distinta en PC, conserva la vista móvil protegida en `nuevos`. Genera el catálogo con `node preparar-catalogo.mjs` y consulta su identificador en `public/catalogo/nuevos.js`. Exporta la vista panorámica con la misma protección de 776 × 240 y guárdala en `public/catalogo/panoramicas/<id>.webp`. Publica ambas vistas en el mismo cambio. La ficha conserva un solo identificador. Si sustituyes el archivo base, actualiza también el nombre de su panorámica. El archivo generado `nuevos.js` se prepara en Pages y no se incluye en el cambio.

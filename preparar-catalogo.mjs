@@ -104,7 +104,7 @@ try {
   carpetaSegura(catalogo, true);
   const entrada = join(catalogo, 'nuevos');
   // El sitio empaqueta public/ completo. Detener la publicación si se intenta servir material sin preparar.
-  for (const dir of ['nuevos','imagenes/perfil']){
+  for (const dir of ['nuevos','imagenes/perfil','panoramicas']){
     const root=join(catalogo,dir)
     if(!carpetaSegura(root))continue
     for(const file of readdirSync(root,{recursive:true})){
@@ -120,6 +120,17 @@ try {
     if (carpetaSegura(entrada)) recorrer(entrada);
   } catch (error) {
     aviso('nuevos', error.code || error.message);
+  }
+  // La variante de escritorio comparte la ficha, los votos y la fecha del fondo base.
+  const panoramicas = join(catalogo, 'panoramicas');
+  if (carpetaSegura(panoramicas)) {
+    for (const archivo of readdirSync(panoramicas)) {
+      const fondo = fondos.get(archivo.slice(0, -5));
+      if (!fondo || archivo !== fondo.id + '.webp') {
+        throw new Error('Panorámica sin fondo asociado: ' + archivo);
+      }
+      fondo.srcPC = './panoramicas/' + archivo;
+    }
   }
   // El Worker solo admite los identificadores del catálogo publicado.
   const datos = readFileSync(join(catalogo, 'datos.js'), 'utf8');

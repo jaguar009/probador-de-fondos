@@ -17,7 +17,7 @@ for(const [order,v] of items.entries()){
 }
 const liked=new Set(load('likes',[]).filter(k=>byId.has(k)))
 const preview=(v,m)=>'imagenes/'+m+'/'+v.id+'.webp'
-const strip=v=>v.src||preview(v,'perfil')
+const strip=(v,mode)=>(mode==='pc'&&v.srcPC)||v.src||preview(v,'perfil')
 const cap=v=>[v.collection.replace(/^\d+ · /,''),v.sub].filter(Boolean).join(' · ')
 const modeName={pc:'PC',movil:'Móvil'}
 const s={cat:'Todos',mode:matchMedia('(max-width:650px)').matches?'movil':'pc',query:'',likes:false,sort:'curated',collection:''}
@@ -140,15 +140,8 @@ function frame(v,mode,small=false){
 }
 function paint(node,priority){
  const v=byId.get(node.dataset.id),mode=node.dataset.kind
- const profile=person||(v.src?demo:null)
- if(profile){
-  if(!priority){lazy.observe(node);return}
-  node.replaceChildren(Avatares.vista(mode,strip(v),profile));return
- }
- if(v.src){node.innerHTML='<span class="waiting">Prueba con tu avatar</span>';return}
- const img=new Image();img.draggable=false
- img.loading=priority?'eager':'lazy';img.decoding='async';img.alt=v.title+' · '+modeName[mode]
- img.src=preview(v,mode);node.replaceChildren(img)
+ if(!priority){lazy.observe(node);return}
+ node.replaceChildren(Avatares.vista(mode,strip(v,mode),person||demo))
 }
 function refresh(){
  const views=all('#cards .frame')
@@ -209,7 +202,7 @@ function detailContent(){
  '<div class="d-actions"><button data-like="'+v.id+'">'+icon('heart')+'</button><button aria-label="Copiar enlace" data-share>'+icon('link-2')+'</button><button data-close aria-label="Cerrar fondo" autofocus>'+icon('x')+'</button></div></div>'+
  '<div class="personbar">'+votes.button(v.id)+'<button class="smalluser" data-me>'+(person?'<img crossorigin="anonymous" src="'+text(person.retrato)+'" alt=""><span>@'+text(person.nombre)+'</span>':icon('user-round')+'Probar con mi avatar')+'</button>'+
  (pair?'<button class="duo" data-pair>Ver '+pair.sub.toLowerCase()+'</button>':'')+'</div>'+
- '<div class="mockups">'+['pc','movil'].map(m=>'<button class="preview '+(m==='movil'?'m':'')+'" data-zoom="'+m+'" aria-label="Ampliar perfil de '+modeName[m]+'"><span class="viewtitle">'+icon(m==='pc'?'monitor':'smartphone')+modeName[m]+'</span>'+frame(v,m)+'<span class="expand">'+icon('maximize-2')+'</span></button>').join('')+'</div>'
+ '<div class="mockups">'+['pc','movil'].map(m=>'<button class="preview '+(m==='movil'?'m':'')+'" data-zoom="'+m+'" aria-label="Ampliar perfil de '+modeName[m]+'"><span class="viewtitle">'+icon(m==='pc'?'monitor':'smartphone')+modeName[m]+'<span class="expand">'+icon('maximize-2')+'</span></span>'+frame(v,m)+'</button>').join('')+'</div>'
  detail.insertAdjacentHTML('beforeend','<div class="paging"><button data-step="-1" aria-label="Fondo anterior">'+icon('chevron-left')+'Anterior</button><span>Vista previa</span><button data-step="1" aria-label="Fondo siguiente">Siguiente'+icon('chevron-right')+'</button></div>')
  all('#detail .frame').forEach(n=>paint(n,true));buttons();votes.sync(detail)
  document.title=v.title+' · FondoClub'
@@ -309,7 +302,12 @@ for(const eventName of ['contextmenu','dragstart'])document.addEventListener(eve
  if(e.target.closest('.frame,#cover,#spot,.preview,.itemlink img'))e.preventDefault()
 })
 render();route();votes.start()
-if(window.NUEVOS?.length){
- Avatares.buscar('jaguar009ix').then(p=>{demo=p;if(!person){refresh();if(detail.open&&current.src)detailContent()}}).catch(()=>{})
-}
+// Sin conexión a Roblox se conserva la vista protegida del fondo.
+Avatares.buscar('jaguar009ix').then(p=>{
+ demo=p
+ if(!person){
+  refresh()
+  for(const frame of all('dialog[open] .frame'))paint(frame,true)
+ }
+}).catch(()=>{})
 })();

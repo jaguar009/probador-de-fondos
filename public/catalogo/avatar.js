@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  // El probador y el catálogo comparten el Worker y la calibración de las miniaturas.
+  // El retrato se usa en el selector. El banner solo muestra el cuerpo.
   async function imagen(url, signal) {
     if (!url) return null;
     const img = new Image();
@@ -26,12 +26,11 @@
       throw new Error('Escribe tu nombre de usuario de Roblox, con o sin @.');
     }
 
-    let datos, layout;
+    let datos;
     try {
-      const [config, arte] = await Promise.all([import('../api-config.js'), import('../art-layout.js')]);
-      layout = arte;
+      const config = await import('../api-config.js');
       const url = new URL('/api/avatar', config.avatarApiOrigin || location.origin);
-      url.search = new URLSearchParams({ username, includeOfficial: '1' });
+      url.search = new URLSearchParams({ username });
       const respuesta = await fetch(url, { signal, cache: 'no-store', credentials: 'omit' });
       datos = await respuesta.json();
       if (!respuesta.ok) throw new Error(datos.error || 'No se pudo consultar ese usuario de Roblox.');
@@ -47,29 +46,19 @@
       throw new Error('No se encontró ese nombre exacto. Usa el @usuario de Roblox.');
     }
 
-    const [cuerpo, cara, marco, equipado, oficial] = await Promise.all([
+    const [cuerpo, cara] = await Promise.all([
       imagen(datos.fullBody, signal),
-      imagen(datos.headshot, signal),
-      imagen(datos.framedHeadshot, signal),
-      imagen(datos.equippedBackground, signal),
-      imagen(datos.equippedBackground && (datos.officialHeadshotNoFrame || datos.officialHeadshot), signal),
+      imagen(datos.headshot || datos.framedHeadshot, signal),
     ]);
     signal?.throwIfAborted();
-    if (!cuerpo || !(cara || marco)) {
+    if (!cuerpo) {
       throw new Error('Roblox no devolvió el avatar completo. Inténtalo de nuevo en unos segundos.');
     }
 
-    // Solo se usa el fondo equipado para inferir el recorte del aro, nunca como fondo del catálogo.
-    const cobertura = datos.equippedBackgroundVariant === 'preview' ? layout.equippedCoverage : 1;
-    const calibracion = oficial && cara && equipado
-      ? layout.calibrateCirclePlacement(oficial, cara, equipado, cobertura, !datos.officialHeadshotNoFrame)
-      : null;
     return {
       nombre: datos.username,
-      retrato: (cara || marco).src,
+      retrato: (cara || cuerpo).src,
       cuerpo: cuerpo.src,
-      aro: (marco || cara).src,
-      recorte: calibracion || layout.resolveCirclePlacement(datos),
     };
   }
 
@@ -78,7 +67,8 @@
     const escena = document.createElement('div');
     escena.className = movil ? 'av-perfil av-movil' : 'av-perfil';
     escena.setAttribute('role', 'img');
-    escena.setAttribute('aria-label', `Perfil de @${perfil.nombre} en ${movil ? 'móvil' : 'PC'}`);
+    const titulo = perfil ? 'Perfil de @' + perfil.nombre : 'Fondo';
+    escena.setAttribute('aria-label', titulo + (movil ? ' en móvil' : ' en PC'));
 
     const capa = (clase, url, avatar) => {
       const img = new Image();
@@ -89,15 +79,8 @@
       img.src = url;
       return img;
     };
-    const fondo = capa('av-fondo', urlFondo);
-    const aro = document.createElement('div');
-    aro.className = 'av-aro';
-    const { x, y, zoom } = perfil.recorte;
-    aro.style.setProperty('--av-x', x);
-    aro.style.setProperty('--av-y', y);
-    aro.style.setProperty('--av-zoom', zoom);
-    aro.append(capa('av-cara', perfil.aro, true));
-    escena.append(fondo, capa('av-cuerpo', perfil.cuerpo, true), aro);
+    escena.append(capa('av-fondo', urlFondo));
+    if (perfil) escena.append(capa('av-cuerpo', perfil.cuerpo, true));
     return escena;
   }
 
